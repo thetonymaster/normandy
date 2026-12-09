@@ -7,9 +7,9 @@ defmodule Normandy.ReadmeTest do
 
   import ExUnit.CaptureIO
 
-  @client_line ~s|%Normandy.LLM.ClaudioAdapter{api_key: System.get_env("ANTHROPIC_API_KEY")}|
+  @client_line ~s|api_key: System.get_env("ANTHROPIC_API_KEY"),\n  options: %{\n|
 
-  test "the quickstart prints the answer and sends max_tokens 16_000 to claude-opus-5-5" do
+  test "the quickstart prints the answer and sends its model, max_tokens, effort and fallbacks" do
     test_pid = self()
 
     Req.Test.stub(__MODULE__, fn conn ->
@@ -30,7 +30,14 @@ defmodule Normandy.ReadmeTest do
     end)
 
     assert capture_io(fn -> Code.eval_string(quickstart()) end) == "Actors share nothing.\n"
-    assert_received {:request, %{"max_tokens" => 16_000, "model" => "claude-opus-5-5"}}
+
+    assert_received {:request,
+                     %{
+                       "max_tokens" => 16_000,
+                       "model" => "claude-opus-5-5",
+                       "output_config" => %{"effort" => "medium"},
+                       "fallbacks" => "default"
+                     }}
   end
 
   test "the quickstart prints the error of a failed turn" do
@@ -60,8 +67,8 @@ defmodule Normandy.ReadmeTest do
     String.replace(
       block,
       @client_line,
-      ~s|%Normandy.LLM.ClaudioAdapter{api_key: "test-key", | <>
-        "options: %{req_options: [plug: {Req.Test, #{inspect(__MODULE__)}}, retry: false]}}"
+      ~s|api_key: "test-key",\n  options: %{\n| <>
+        "    req_options: [plug: {Req.Test, #{inspect(__MODULE__)}}, retry: false],\n"
     )
   end
 end

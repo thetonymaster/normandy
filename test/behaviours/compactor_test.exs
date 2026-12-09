@@ -299,15 +299,18 @@ defmodule Normandy.Behaviours.CompactorTest do
 
       assert {acc, %{compacted: true}} = WMCompactor.maybe_compact(acc, ctx, reserved_tokens: 0)
 
-      compactions =
-        Enum.count(31..35, fn i ->
-          next = %{acc | memory: round.(acc.memory, i)}
-          {_, meta} = WMCompactor.maybe_compact(next, ctx, reserved_tokens: 0)
-          meta.compacted
+      {_, compactions} =
+        Enum.reduce(31..35, {acc, 0}, fn i, {acc, n} ->
+          {acc, meta} =
+            WMCompactor.maybe_compact(%{acc | memory: round.(acc.memory, i)}, ctx,
+              reserved_tokens: 0
+            )
+
+          {acc, if(meta.compacted, do: n + 1, else: n)}
         end)
 
-      # Each of the next five boundaries is the state after one more round on top of
-      # the first compaction's result.
+      # Five more rounds, each on top of the last, fit in the room the first
+      # compaction left.
       assert compactions == 0
     end
 

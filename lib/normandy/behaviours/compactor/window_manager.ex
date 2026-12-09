@@ -268,7 +268,7 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
            tokens_before: before,
            tokens_after: after_tokens,
            tokens_removed: tokens_removed_this_turn(acc.memory, dropped),
-           thinking_stripped: thinking_stripped(acc.memory, dropped),
+           thinking_stripped: thinking_stripped(acc.memory, acc2.memory),
            strategy: manager.strategy,
            dropped: dropped
          }}
@@ -286,16 +286,23 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
     Enum.reject(AgentMemory.entry_chain(before_memory), &MapSet.member?(kept, &1.id))
   end
 
-  # How many kept messages carried thinking: a compaction strips it from each (it was
-  # produced against the full history), so this is the reasoning the next call loses.
-  defp thinking_stripped(before_memory, dropped) do
-    dropped_ids = MapSet.new(dropped, & &1.id)
+  # How many kept messages lost their thinking: compaction strips it from each kept
+  # message (it was produced against the full history), so this is the reasoning the
+  # next call loses. A message whose content is unchanged (a summarizer that kept the
+  # whole history) lost nothing.
+  defp thinking_stripped(before_memory, after_memory) do
+    before = Map.new(AgentMemory.entry_chain(before_memory), &{&1.id, &1.content})
 
-    before_memory
+    after_memory
     |> AgentMemory.entry_chain()
     |> Enum.count(fn entry ->
-      not MapSet.member?(dropped_ids, entry.id) and
-        AgentMemory.drop_thinking(entry.content) != entry.content
+      case Map.fetch(before, entry.id) do
+        {:ok, content} ->
+          content != entry.content and entry.content == AgentMemory.drop_thinking(content)
+
+        :error ->
+          false
+      end
     end)
   end
 

@@ -15,6 +15,11 @@ defmodule Normandy.Components.StreamEvent do
   With tools, one `stream/3` call streams several model messages, each from
   `:message_start` to `:message_stop`, with `:tool_result` events between them. With
   `max_tool_concurrency > 1`, `:tool_result` events arrive in completion order.
+
+  On Opus 5.5 the model's notes between tool calls are thinking, and the API sends that
+  thinking with empty text unless the client sets `thinking_display: :updates` (with
+  `thinking: :adaptive`; see `Normandy.LLM.ClaudioAdapter`). Without it, a UI that shows
+  `:thinking_delta` events gets none between tool calls.
   """
 
   @enforce_keys [:type]

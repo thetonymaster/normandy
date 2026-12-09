@@ -22,12 +22,15 @@ defmodule Normandy.Components.DateTimeProvider do
 
   ## Long-lived sessions
 
-  The system prompt is the start of the cached prefix. When a session crosses UTC
-  midnight, the new date changes the system prompt. The next call rebuilds the prompt
-  cache, and the earlier thinking blocks are left out of the request. A session that
-  lasts longer than a day (a `Normandy.Agents.Turn.Server` session, for example) can
-  date each turn's input instead. Each new turn then adds its date at the end of the
-  conversation, and nothing that was already sent changes:
+  Context providers are sent after the static system prompt, as their own block. When
+  a session crosses UTC midnight, the new date changes that block: the next call reads
+  the whole conversation after it again at full price (the tools and the static system
+  prompt stay cached), and the earlier thinking blocks are left out of the request. A
+  session that lasts longer than a day (a `Normandy.Agents.Turn.Server` session, for
+  example) can date each turn's input instead. The date then arrives at the end of the
+  conversation with each new turn, and a new day changes nothing already sent. The
+  example dates text input only; any other input (a list of content blocks, for
+  example) passes through undated:
 
       defmodule MyApp.Hooks.DateStamp do
         use Normandy.Behaviours.Hooks
