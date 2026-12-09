@@ -60,8 +60,10 @@ defmodule Normandy.Coordination.AgentProcess do
     `approve/2` delivers human-approval decisions to a parked turn.
   - The `SessionStore` owns conversation memory: `get_agent/1` reconstructs it
     from the store, and `update_agent/2` updates only the config template
-    (`Normandy.Agents.ConfigTemplate`: model, `max_tokens`, behaviours, tools and the
-    rest of the config) — memory mutations are ignored.
+    (`Normandy.Agents.ConfigTemplate`: model, `max_tokens`, behaviours and the rest of
+    the config, except `client`, the toolset, `before_hooks`/`after_hooks` and
+    `mcp_servers`, which come from the node-local supplement) — memory mutations are
+    ignored.
   - Session infra (`:store`, `:registry`, `:supervisor`) may be supplied via
     `start_link`; if omitted, the process starts and owns an in-memory store and a
     `Turn.Supervisor` that terminate with it, and registers its sessions under a scope
