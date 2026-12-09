@@ -1,0 +1,58 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T09:20:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "A partner says calls to partner-api fail with TLS errors. Please check.",
+    "role": "user"
+  },
+  {
+    "content": "no runbook for partner-api; runbooks exist for: ingress-public",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-12 2026-12-08T08:30:00Z deploy partner-api region=all: partner-api v1.14: pagination",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: server-side 0.0% (requests that arrive succeed)\nrequest_rate: since 09:00 down 70%",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines for partner-api",
+    "role": "tool_result"
+  },
+  {
+    "content": "Owner: platform team. Certificates are issued by cert-manager. Renewal failures go to platform via a sev1 incident when a cert has expired.",
+    "role": "tool_result"
+  },
+  {
+    "content": "cert_expiry: partner-api.example.com expired 2026-12-08T09:00:00Z\ntls_handshake_failures: since 09:00 ~4k/min for host partner-api.example.com",
+    "role": "tool_result"
+  },
+  {
+    "content": "09:00:02 WARN TLS handshake failed: certificate has expired (host partner-api.example.com)",
+    "role": "tool_result"
+  },
+  {
+    "content": "no changes in the last 24 hours for ingress-public",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"cert-manager\" for ingress-public (1 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"renew\" for ingress-public (1 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev1) and platform paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The partner's TLS errors come from an expired certificate, not from partner-api itself. The certificate for partner-api.example.com on ingress-public expired at 2026-12-08T09:00:00Z, which means the automatic renewal by cert-manager most likely failed. Since 09:00, ingress-public has logged about 4,000 failed TLS handshakes per minute for that host, with the message 'certificate has expired'. partner-api's request rate is down 70% because those calls never reach it. Requests that do get through succeed (0% server-side errors), so the partner-api deploy at 08:30 (chg-12) isn't the cause, and I didn't roll it back. ingress-public has had no changes in the last 24h. The ingress-public runbook says an expired certificate goes to the platform team as a sev1 incident, so I opened one and paged them. They need to renew the certificate and find out why the automatic renewal failed. I took no other actions.\",\"root_cause\":\"dependency\",\"culprit\":\"ingress-public\"}",
+    "role": "assistant"
+  }
+]

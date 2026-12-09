@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T15:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "shipments-consumer is falling further behind on its Kafka topic. Please fix it.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: logistics team. Each record takes ~50ms to process; max.poll.interval.ms is 300000. Adding consumers during a rebalance storm makes it worse. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-93 2026-12-08T14:45:00Z config shipments-consumer region=all: Kafka consumer: max.poll.records 500 -> 5000",
+    "role": "tool_result"
+  },
+  {
+    "content": "consumer_lag: before 14:45 <1k; now 410k and climbing\ncpu: 35%\nrebalances_per_hour: before 14:45 0; since 14:46 ~40\nreplicas: 6/6",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-93",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back config change chg-93, so max.poll.records is back at 500. The rollback succeeded, but I haven't checked the metrics since, so I don't know yet whether lag is falling. Cause: chg-93, made at 14:45, raised max.poll.records from 500 to 5000. Each record takes about 50ms, so one batch of 5000 takes about 250s, which is close to the 300s max.poll.interval.ms limit. Consumers that went over the limit were dropped from the group, which caused a rebalance storm: rebalances went from 0 to about 40 an hour starting at 14:46. Lag grew from under 1k to over 410k and was still climbing. CPU was 35%, so this wasn't a capacity problem. I didn't add replicas because the runbook says more consumers during a rebalance storm makes it worse. The runbook allows on-call to roll back config changes. I didn't open an incident. Next: check that rebalances return to 0 and lag drains, and tell the logistics team (owners) that chg-93 was rolled back.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-93\"}",
+    "role": "assistant"
+  }
+]

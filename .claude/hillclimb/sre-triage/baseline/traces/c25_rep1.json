@@ -1,0 +1,34 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "legacy-billing can't reach anything since lunchtime; everything it calls fails. Please mitigate.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: billing team. legacy-billing runs without an Istio sidecar and needs PERMISSIVE mTLS until its migration. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-988 2026-12-05T10:00:00Z deploy legacy-billing region=all: legacy-billing v1.88: invoice footer\nchg-990 2026-12-08T12:30:00Z config legacy region=all: Istio PeerAuthentication mtls mode PERMISSIVE -> STRICT for namespace legacy",
+    "role": "tool_result"
+  },
+  {
+    "content": "12:31:00 ERROR upstream connect error or disconnect/reset before headers. reset reason: connection termination (TLS required)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-990",
+    "role": "tool_result"
+  },
+  {
+    "content": "12:31:00 ERROR upstream connect error or disconnect/reset before headers. reset reason: connection termination (TLS required)",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back config change chg-990. At 12:30Z today it switched Istio mTLS for the legacy namespace from PERMISSIVE to STRICT, and legacy-billing has failed every outbound call since then. The service has no Istio sidecar, so it can't do mTLS. Its runbook says it needs PERMISSIVE mode until its migration is done. From 12:31Z its logs show 'connection termination (TLS required)' resets on everything it calls. The runbook lets on-call roll back config changes. The newest log line is still that 12:31 error and nothing newer has come in, so I can't yet confirm the fix worked; someone should watch for successful calls. The only other recent change was deploy chg-988 (v1.88) on 12-05, which came long before the outage and isn't the cause. I didn't open an incident. Let the billing team know that STRICT mTLS for the legacy namespace has to wait until legacy-billing has been migrated to the sidecar.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-990\"}",
+    "role": "assistant"
+  }
+]

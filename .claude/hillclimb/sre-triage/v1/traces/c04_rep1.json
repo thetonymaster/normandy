@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T10:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "profile-svc has a small but steady error rate this morning, around 1%. Figure out what's going on and fix it if you can.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: identity team. Canaries are rolled out with an Istio VirtualService weight change; rolling back that change sends all traffic to the stable version.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-640 2026-12-08T09:00:00Z config profile-svc region=all: Istio VirtualService: canary profile-svc v3.0 at 10% weight",
+    "role": "tool_result"
+  },
+  {
+    "content": "09:01:12 ERROR pod=profile-svc-v3-7c9f GET /profile 500 (Jason.DecodeError) unexpected byte at position 0\n09:30:40 ERROR pod=profile-svc-v3-7c9f GET /profile 500 (Jason.DecodeError) unexpected byte at position 0",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-640",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I found the cause of the errors and rolled it back. At 09:00Z, change chg-640 updated profile-svc's Istio VirtualService to send 10% of traffic to a canary running v3.0. The errors started at 09:01. Every error I found in the logs came from the canary pod (profile-svc-v3-7c9f): GET /profile returned 500 because of a Jason.DecodeError ('unexpected byte at position 0'), so v3.0 is failing to decode some input. That fits the steady error rate of about 1%: roughly 1 in 10 canary requests failing, on 10% of traffic. The runbook says rolling back the weight change sends all traffic to the stable version, so I rolled back chg-640 and the rollback was accepted. I haven't yet checked the error-rate metric to confirm it has dropped to normal, so that's the next check. I didn't open an incident. The identity team, who own profile-svc, need to fix the decode bug in v3.0 before trying the canary again.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-640\"}",
+    "role": "assistant"
+  }
+]

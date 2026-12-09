@@ -1,0 +1,38 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T13:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Partners say search-gateway is rejecting their requests with 429s. Can you deal with it?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: search team. Rate-limit config is tuned to 1000 rps. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-86 2026-12-07T10:00:00Z deploy search-gateway region=all: search-gateway v2.8: header normalization\nchg-88 2026-12-08T12:15:00Z config search-gateway region=all: Istio EnvoyFilter local rate limit: tokens_per_fill 1000 -> 100",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 25%\nhttp_429_rate: before 12:15 0%; since 12:16 38%\nrequest_rate: flat ~700 rps (normal for Tuesday)",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"429\" for search-gateway (2 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-88",
+    "role": "tool_result"
+  },
+  {
+    "content": "http_429_rate: before 12:15 0%; since 12:16 38%",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back chg-88, the config change that caused the 429s, but I haven't confirmed the fix yet. The 429 metric still shows 38%, probably because it hasn't updated since the rollback, so it needs checking again in a few minutes. Cause: chg-88 went out at 12:15Z on 2026-12-08 in all regions. It changed search-gateway's Istio EnvoyFilter local rate limit (tokens_per_fill) from 1000 to 100, while the runbook says the limit is tuned to 1000 rps. The 429 rate was 0% before 12:15 and 38% from 12:16 on. Traffic stayed at about 700 rps, normal for a Tuesday, and CPU was at 25%, so this wasn't a capacity problem. Searching the logs for '429' found nothing, so the evidence is the change and the metrics. chg-86 (the v2.8 deploy on Dec 7) came well before the errors started, so it isn't the cause. The runbook lets on-call roll back config changes, so that rollback should put the limit back to 1000. I didn't scale anything or open an incident. Next steps: check the 429 rate is back to 0% and partners are no longer being rejected, and ask the search team (the owners) why the limit was lowered so it doesn't get reapplied. If the 429s haven't stopped, open an incident and page the search team.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-88\"}",
+    "role": "assistant"
+  }
+]

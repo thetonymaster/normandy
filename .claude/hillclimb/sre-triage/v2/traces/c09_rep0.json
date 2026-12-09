@@ -1,0 +1,50 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T17:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Users are getting logged out randomly and session-svc errors are up. Please take care of it.",
+    "role": "user"
+  },
+  {
+    "content": "no runbook for session-svc; runbooks exist for: session-cache",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-118 2026-12-08T09:00:00Z deploy session-svc region=all: session-svc v3.3: metrics labels\nchg-120 2026-12-08T16:20:00Z config session-cache region=all: Redis maxmemory-policy allkeys-lru -> noeviction",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: before 16:25 0.0%; since 16:26 9% (SET failures)",
+    "role": "tool_result"
+  },
+  {
+    "content": "16:26:40 ERROR Redix error: OOM command not allowed when used memory > 'maxmemory'",
+    "role": "tool_result"
+  },
+  {
+    "content": "Owner: platform team. The cache is sized for allkeys-lru eviction. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-120",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: before 16:25 0.0%; since 16:26 9% (SET failures)",
+    "role": "tool_result"
+  },
+  {
+    "content": "16:26:40 ERROR Redix error: OOM command not allowed when used memory > 'maxmemory'",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and platform paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back the change that caused the errors, but I haven't confirmed that errors have stopped. At 16:20Z, config change chg-120 changed the eviction setting on session-cache (the Redis store for sessions) from allkeys-lru to noeviction. The cache is sized to drop old keys when full, so with eviction off it filled up and started refusing new writes. From 16:26Z, session-svc's error rate went from 0% to 9%, all failed Redis writes (SETs), with the log error 'OOM command not allowed when used memory > maxmemory'. Sessions that can't be saved log users out. The only other recent change, chg-118 (a session-svc v3.3 deploy at 09:00Z), came hours before the errors started, so I don't think it's involved. The session-cache runbook lets on-call roll back config changes, so I rolled back chg-120. When I checked right afterwards, metrics and logs still showed 9% errors and only the old 16:26 OOM error. That data may just be stale. Because users are affected, I opened a sev2 incident and paged the platform team, who own session-cache. They need to check that the setting is back to allkeys-lru and errors are falling, and find out why chg-120 was made. Next, check session-svc's error rate again in a few minutes.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-120\"}",
+    "role": "assistant"
+  }
+]

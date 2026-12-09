@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T11:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "notification-svc is slow. People are complaining that password-reset emails take ages to trigger.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: comms team. Latency SLO: p99 < 500ms. A deploy that breaks the SLO may be rolled back by on-call. Scaling does not help query-bound latency.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-520 2026-12-08T09:40:00Z deploy notification-svc region=all: notification-svc v8.0: per-locale templates\nchg-518 2026-12-07T16:00:00Z deploy template-renderer region=all: template-renderer v1.9: dependency bumps",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 22%\ndb_queries_per_request: 09:40 before: 2; after: ~200\nerror_rate: 0.0%\nlatency_p99: 08:00-09:40 120ms; 09:41-11:00 2.4s",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-520",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back deploy chg-520 (notification-svc v8.0, per-locale templates). It went out at 09:40Z. Right after it, p99 latency went from 120ms to 2.4s, well over the 500ms target. Database queries per request went from 2 to about 200, so the new version looks like it runs a separate query for each template or locale. Errors stayed at 0% and CPU at 22%, so the service is slow on database queries rather than short on capacity, and the runbook says adding replicas won't help with that. The runbook lets on-call roll back a deploy that breaks the latency target, so I did. I haven't checked the metrics since the rollback, so I can't yet confirm that latency is back under 500ms. The comms team (owners) should fix the extra queries before redeploying.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-520\"}",
+    "role": "assistant"
+  }
+]

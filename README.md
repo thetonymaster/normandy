@@ -53,7 +53,17 @@ Define structured data, then run an agent against Anthropic Claude:
 ```elixir
 # 1. Configure an LLM client (built-in Anthropic Claude adapter; prompt caching is on
 #    by default)
-client = %Normandy.LLM.ClaudioAdapter{api_key: System.get_env("ANTHROPIC_API_KEY")}
+client = %Normandy.LLM.ClaudioAdapter{
+  api_key: System.get_env("ANTHROPIC_API_KEY"),
+  options: %{
+    # The API's default on Opus 5.5 (Opus 5 defaulted to :high); set it explicitly
+    # and measure :low, :medium and :high on your own tasks.
+    effort: :medium,
+    # Retry a safety-classifier refusal on another model instead of returning
+    # %Normandy.LLMError{type: :refusal}. Not allowed on stream/3: leave it out there.
+    fallbacks: :default
+  }
+}
 
 # 2. Initialize an agent
 agent =

@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T16:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "orders-svc p99 latency is way up, but only in AKS westeurope. Please sort it out.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: commerce team. Config changes may be rolled back by on-call. Deploy rollbacks need the commerce on-call when the deploy is healthy in another region.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-75 2026-12-08T12:00:00Z deploy orders-svc region=all: orders-svc v9.4: order notes field\nchg-77 2026-12-08T15:10:00Z config orders-svc region=westeurope: Istio DestinationRule: outlier detection consecutive5xx 5 -> 1, baseEjectionTime 300s",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: 0.3% both regions, flat since 12:00\nhealthy_endpoints: westeurope: 3/12 since 15:11; northeurope: 12/12\nlatency_p99: westeurope: before 15:10 180ms, since 15:11 2.9s; northeurope: flat 175ms",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-77",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back config change chg-77, and that should fix the westeurope latency, but I haven't checked the metrics again since the rollback. The cause was chg-77, applied at 15:10Z to westeurope only. It changed the Istio DestinationRule for orders-svc so a pod is taken out of service after one 5xx error instead of five, and stays out for 300s. The service's normal 0.3% error rate is enough to trigger that, so from 15:11 only 3 of 12 endpoints were healthy and p99 latency rose from 180ms to 2.9s. northeurope stayed at 12/12 endpoints and 175ms, and the error rate is flat in both regions. That rules out deploy chg-75 (v9.4, all regions, 12:00), so I left it alone. The runbook lets on-call roll back config changes, so I did that and didn't open an incident. Next: confirm westeurope is back to 12/12 healthy endpoints and about 180ms p99 once pods are allowed back in, which can take up to 300s. Then ask the commerce team what chg-77 was meant to do before anyone applies it again.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-77\"}",
+    "role": "assistant"
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T11:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "notification-svc is slow. People are complaining that password-reset emails take ages to trigger.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: comms team. Latency SLO: p99 < 500ms. A deploy that breaks the SLO may be rolled back by on-call. Scaling does not help query-bound latency.",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 22%\ndb_queries_per_request: 09:40 before: 2; after: ~200\nerror_rate: 0.0%\nlatency_p99: 08:00-09:40 120ms; 09:41-11:00 2.4s",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-520 2026-12-08T09:40:00Z deploy notification-svc region=all: notification-svc v8.0: per-locale templates\nchg-518 2026-12-07T16:00:00Z deploy template-renderer region=all: template-renderer v1.9: dependency bumps",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-520",
+    "role": "tool_result"
+  },
+  {
+    "content": "latency_p99: 08:00-09:40 120ms; 09:41-11:00 2.4s",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back chg-520, but recovery isn't confirmed yet. At 09:40 UTC, chg-520 deployed notification-svc v8.0 (per-locale templates) to all regions. Starting at 09:41, p99 latency rose from 120ms to 2.4s, well over the 500ms SLO. Database queries per request went from 2 to about 200. CPU stayed at 22% and the error rate at 0%, so the slowdown comes from the extra database queries, not a lack of capacity. The new code most likely loads templates one query at a time (an N+1 query pattern). Scaling would not help, and the runbook says so. The only other recent change, chg-518 (a template-renderer update on 12-07 at 16:00), happened long before the slowdown, so I ruled it out. The runbook lets on-call roll back a deploy that breaks the SLO, so I did. When I checked latency right afterwards, the graph still showed only the pre-rollback window (2.4s up to 11:00), so it couldn't show any recovery yet. Next steps: confirm that p99 drops back to about 120ms and queries per request return to about 2. Ask the comms team, who own notification-svc, to fix the template query pattern before they redeploy v8.0. I didn't open an incident.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-520\"}",
+    "role": "assistant"
+  }
+]

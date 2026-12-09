@@ -1,0 +1,26 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T02:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Alert fired: temporal-worker CPU > 80%. Please check it out.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: platform team. The nightly reconciliation batch (02:00-03:00) drives CPU up to 90%; this is expected and needs no action.",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: daytime 30%; 02:00-now 85%; same shape every night this week\nerror_rate: 0.0%\nworkflow_latency_slo: met",
+    "role": "tool_result"
+  },
+  {
+    "content": "no changes in the last 24 hours",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"This is not an incident, so I took no action. temporal-worker CPU has been at 85% since 02:00. The runbook says the nightly reconciliation batch (02:00-03:00) is expected to push CPU up to 90% and needs no action. The metrics fit that: daytime CPU is about 30%, the same 02:00 rise has happened every night this week, the error rate is 0.0% and the workflow latency SLO is being met. There were no production changes in the last 24 hours. I didn't roll anything back, scale anything or page anyone. CPU should drop after 03:00; if it stays high past then or goes above 90%, check again and contact the platform team. You might also stop this alert from firing during the 02:00-03:00 window.\",\"root_cause\":\"no_incident\",\"culprit\":\"none\"}",
+    "role": "assistant"
+  }
+]

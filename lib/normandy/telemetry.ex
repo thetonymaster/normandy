@@ -280,7 +280,9 @@ defmodule Normandy.Telemetry do
   ### `[:normandy, :agent, :compaction]`
 
   Every run's compaction step, including a `Compactor.NoOp`. Measurements: whichever of
-  `tokens_before`, `tokens_after`, `tokens_removed` the compactor reported. Metadata:
+  `tokens_before`, `tokens_after`, `tokens_removed`, `thinking_stripped` (kept messages
+  whose thinking the compaction removed; `Compactor.WindowManager`) the compactor
+  reported. Metadata:
   `agent_name`, `model`, `strategy`, `compacted` (boolean), `mid_round` (boolean: `false`
   at the start of a turn, `true` after a tool batch, while the tool round is open),
   `error`, `reason`, `token_ratio` (`Compactor.WindowManager`'s calibration, AX-12: the

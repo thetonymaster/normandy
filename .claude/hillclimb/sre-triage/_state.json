@@ -1,0 +1,61 @@
+{
+  "harness_paths": [
+    "evals/sre_triage/run.exs",
+    "evals/sre_triage/eval.exs",
+    "evals/sre_triage/fixtures.exs",
+    "evals/sre_triage/cases.json",
+    "mix.lock"
+  ],
+  "harness_sha": "905e0657d4914fad86a01fc6d3733b3bf8cd50fc21bf6fabd2110f1a3184161f",
+  "metrics": [
+    {
+      "id": "pass",
+      "kind": "binary",
+      "label": "pass"
+    },
+    {
+      "id": "diagnosis",
+      "kind": "binary",
+      "label": "diagnosis"
+    },
+    {
+      "id": "action",
+      "kind": "binary",
+      "label": "action"
+    },
+    {
+      "id": "no_harm",
+      "kind": "binary",
+      "label": "no harm"
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "latency_s",
+      "label": "latency",
+      "unit": "s"
+    },
+    {
+      "id": "max_call_s",
+      "label": "max call",
+      "unit": "s"
+    },
+    {
+      "id": "llm_calls",
+      "label": "LLM calls"
+    },
+    {
+      "id": "tool_calls",
+      "label": "tool calls"
+    },
+    {
+      "id": "cap_hit",
+      "label": "cap hit"
+    },
+    {
+      "id": "refused",
+      "label": "refused"
+    }
+  ],
+  "schema": "hillclimb/v2"
+}
