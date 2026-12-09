@@ -1,5 +1,7 @@
 # Cocogitto Autopublish Pipeline — Design
 
+> **Superseded on 2026-12-09:** the release now pushes the bump commit and tag (atomically) *before* publishing. Publish-first let a push refused because `main` moved leave 2.5.3 on Hex with no tag, and every later run recomputed 2.5.3. See `.github/workflows/README.md`.
+
 **Date:** 2026-06-19
 **Status:** Approved (design); pending implementation plan
 **Scope:** Add a fully-automatic Hex.pm release pipeline driven by conventional commits, gated on the existing CI (including integration tests), using [cocogitto](https://docs.cocogitto.io/) (`cog`).
