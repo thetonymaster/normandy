@@ -5,7 +5,7 @@ defmodule Normandy.Components.DateTimeProvider do
   This provider can be registered with an agent to automatically include
   the current date in the system prompt. It reports the date, not the time: a
   value that changes on every call would invalidate the prompt cache from the
-  system prompt onwards.
+  context providers' block onwards (see "Long-lived sessions").
 
   ## Example
 
