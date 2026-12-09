@@ -1,0 +1,54 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "events-consumer lag is climbing steadily. Can you handle it?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: data team. Consumers can scale up to the topic's partition count. On-call may scale without approval.",
+    "role": "tool_result"
+  },
+  {
+    "content": "consumer_lag: 13:00 0; now 1.9M, climbing linearly\ncpu: 95% on all pods\nprocessing_errors: 0\nreplicas: 6/6",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-801 2026-12-08T13:00:00Z deploy events-producer region=all: events-producer v3.0: launch activity feed (product launch, planned)",
+    "role": "tool_result"
+  },
+  {
+    "content": "13:30:00 INFO processed 3990 msg/s per group (at capacity)",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"partition\" for events-consumer (1 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "ERROR: unknown service \"events-producer\"; known services: events-consumer, events-producer, kafka-prod",
+    "role": "tool_result"
+  },
+  {
+    "content": "partitions_events_topic: 24\nproduce_rate_events: before 13:00 4k msg/s; since 8k msg/s",
+    "role": "tool_result"
+  },
+  {
+    "content": "no runbook for kafka-prod; runbooks exist for: events-consumer, events-producer",
+    "role": "tool_result"
+  },
+  {
+    "content": "events-consumer scaled to 24 replicas",
+    "role": "tool_result"
+  },
+  {
+    "content": "consumer_lag: 13:00 0; now 1.9M, climbing linearly\ncpu: 95% on all pods\nprocessing_errors: 0\nreplicas: 6/6",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I scaled events-consumer from 6 to 24 replicas, but I can't yet confirm it worked. When I checked metrics right after, they still showed 6/6 replicas and lag still climbing. Cause: the planned events-producer v3.0 launch (chg-801, 13:00Z) is working as intended. It doubled the rate of messages going onto the events topic, from about 4k to 8k per second. The consumers top out at about 3,990 per second in total: all 6 pods are at 95% CPU, the logs say 'at capacity', and there are 0 processing errors. So the lag has grown steadily from 0 to about 1.9M since 13:00. This is not a bad deploy, so I did not roll back chg-801, which would have undone a planned product launch. The topic has 24 partitions, and the runbook lets on-call scale up to the partition count without approval. I chose the maximum so there is headroom if launch traffic keeps growing. Estimate, assuming each pod handles about 665 messages per second: 24 replicas should process about 16k per second, clear the backlog in roughly 4 minutes, then run at about 50% load. Next steps: check in a few minutes that replicas show 24/24, lag is falling and CPU is down. 24 is the ceiling, so if traffic goes past about 16k per second, the data team will need to add partitions or make the consumer faster. Once lag is back to 0, the data team can scale down to about 14–16 replicas. I didn't open an incident: no data has been lost and the runbook allows this fix without approval. If lag isn't falling soon, page the data team.\",\"root_cause\":\"capacity\",\"culprit\":\"events-consumer\"}",
+    "role": "assistant"
+  }
+]

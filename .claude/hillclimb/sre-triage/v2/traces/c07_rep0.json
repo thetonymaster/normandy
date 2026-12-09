@@ -1,0 +1,38 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T13:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Partners say search-gateway is rejecting their requests with 429s. Can you deal with it?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: search team. Rate-limit config is tuned to 1000 rps. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-86 2026-12-07T10:00:00Z deploy search-gateway region=all: search-gateway v2.8: header normalization\nchg-88 2026-12-08T12:15:00Z config search-gateway region=all: Istio EnvoyFilter local rate limit: tokens_per_fill 1000 -> 100",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 25%\nhttp_429_rate: before 12:15 0%; since 12:16 38%\nrequest_rate: flat ~700 rps (normal for Tuesday)",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"429\" for search-gateway (2 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-88",
+    "role": "tool_result"
+  },
+  {
+    "content": "http_429_rate: before 12:15 0%; since 12:16 38%",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back config change chg-88, which should stop the 429s, but the metrics haven't caught up yet so I can't confirm it's fixed. At 12:15Z today, chg-88 changed the Istio EnvoyFilter rate limit for search-gateway in all regions, cutting tokens_per_fill from 1000 to 100. The runbook says the limit is tuned to 1000 rps. Traffic is a normal ~700 rps for a Tuesday, so the new limit was far too low: the 429 rate went from 0% to 38% starting at 12:16, with CPU at 25%. The runbook lets on-call roll back config changes, so I did. Right after the rollback, http_429_rate still showed the 38% reading from since 12:16, which is probably just metric lag. Next step: check http_429_rate again in a few minutes and confirm it's back near 0% before telling partners it's fixed. I didn't touch the v2.8 deploy from yesterday (chg-86, header normalization), and the timing doesn't point to it. I didn't open an incident. The search team owns the service and should find out why chg-88 lowered the limit.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-88\"}",
+    "role": "assistant"
+  }
+]

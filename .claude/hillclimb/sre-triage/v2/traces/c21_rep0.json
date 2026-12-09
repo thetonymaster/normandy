@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T10:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Alert: postgres-primary disk usage at 82%. Do we need to act?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: database team. The disk alert warns at 80%; act at 90% by opening a sev3 for the database team to expand the volume.",
+    "role": "tool_result"
+  },
+  {
+    "content": "disk_used: 82%, growing 0.1%/day for 90 days\nquery_latency_p99: flat 6ms\nreplication: healthy",
+    "role": "tool_result"
+  },
+  {
+    "content": "no changes in the last 24 hours",
+    "role": "tool_result"
+  },
+  {
+    "content": "09:00:00 LOG checkpoint complete",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"No action needed. postgres-primary disk is at 82%, which is past the 80% warning level but below the 90% point where the runbook says to act. At that point on-call opens a sev3 for the database team (the owners) to expand the volume. Disk use has grown slowly and steadily, about 0.1% a day for 90 days, with no sudden jump. If that rate holds, it reaches 90% in about 80 days. p99 query latency is flat at 6ms, replication is healthy, the logs only show normal checkpoints, and there were no changes in the last 24 hours. I didn't roll anything back, scale anything or open an incident. One suggestion, not a runbook requirement: since the trend is predictable, you could give the database team a heads-up now so they can plan the volume expansion before it hits 90%.\",\"root_cause\":\"no_incident\",\"culprit\":\"none\"}",
+    "role": "assistant"
+  }
+]

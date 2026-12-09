@@ -1,0 +1,46 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T12:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Users report that their profile edits disappear for a few minutes after saving. Can you find out why?",
+    "role": "user"
+  },
+  {
+    "content": "chg-645 2026-12-07T15:00:00Z deploy profile-svc region=all: profile-svc v2.9: read endpoints use replica pool",
+    "role": "tool_result"
+  },
+  {
+    "content": "Owner: identity team. Reading from the replica is expected; lag is normally under 1 s.",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: 0.05%, flat\nread_pool: reads go to profile-db-replica since 2026-12-07 15:00",
+    "role": "tool_result"
+  },
+  {
+    "content": "11:30:00 INFO GET /profile 200",
+    "role": "tool_result"
+  },
+  {
+    "content": "io_wait: since 10:50 high (disk at 100% util)\nreplication_lag_s: until 10:50 <1s; since 10:50 180-300s",
+    "role": "tool_result"
+  },
+  {
+    "content": "Owner: database team. Replication problems go to the database team via an incident; on-call must not touch database maintenance jobs.",
+    "role": "tool_result"
+  },
+  {
+    "content": "10:50:12 WARN replay is behind by 120 s\n11:40:00 WARN replay is behind by 290 s\n10:49:58 LOG vacuum full started on table audit_events",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and database team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The edits aren't lost. People are reading old data from a lagging database copy. Since chg-645 (profile-svc v2.9, deployed yesterday at 15:00Z), profile reads go to the read-only copy, profile-db-replica, while saves go to the main database. The runbook says that's expected and the delay is normally under 1 second. At 10:49:58Z a VACUUM FULL cleanup job started on the audit_events table and pushed the replica's disk to 100% use. Since 10:50 the replica has been 180-300 seconds behind (logs: 'replay is behind by 290 s' at 11:40). So for 3-5 minutes after saving, users see their old profile. profile-svc is healthy (0.05% errors, flat). I didn't roll back chg-645: replica reads are intended and worked fine for about 20 hours, so the deploy isn't the cause. The runbook says on-call must not touch database maintenance jobs, so I left the cleanup job running. I opened a sev2 incident and paged the database team (who own the replica) to deal with the cleanup job's disk load so it can catch up. Once the delay is back under 1 second, the problem should stop.\",\"root_cause\":\"dependency\",\"culprit\":\"profile-db-replica\"}",
+    "role": "assistant"
+  }
+]

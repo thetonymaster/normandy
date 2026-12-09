@@ -1,0 +1,26 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T13:40:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Alert: analytics-consumer Kafka lag > 100k. Please take a look.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: data team. Analytics is batch: lag up to 2M during the Tuesday backfill window is expected. Do not scale or open incidents for it.",
+    "role": "tool_result"
+  },
+  {
+    "content": "consumer_lag: since 13:00 rising to 780k; same pattern every Tuesday\ncpu: 70%\nprocessing_errors: 0",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-330 2026-12-08T13:00:00Z job analytics-backfill region=all: scheduled weekly backfill job (13:00-15:00)",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"This is not an incident. The analytics-consumer lag is the normal backlog from the weekly backfill. The lag started climbing at 13:00 and is now about 780k. That matches the scheduled backfill job chg-330, which runs every Tuesday from 13:00 to 15:00 UTC, and today (2026-12-08) is a Tuesday. The metrics show the same pattern every Tuesday. Processing errors are at 0 and CPU is at a healthy 70%, so the consumer is working, just behind. The data team's runbook says lag up to 2M is expected during the Tuesday backfill window and says not to scale or open an incident for it. At 780k we're well under that, so I didn't scale anything, roll anything back or open an incident. Lag should drain after the backfill ends at 15:00. If it goes over 2M, or is still high well after 15:00, that's worth raising with the data team.\",\"root_cause\":\"no_incident\",\"culprit\":\"none\"}",
+    "role": "assistant"
+  }
+]

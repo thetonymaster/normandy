@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T13:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Partners say search-gateway is rejecting their requests with 429s. Can you deal with it?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: search team. Rate-limit config is tuned to 1000 rps. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-86 2026-12-07T10:00:00Z deploy search-gateway region=all: search-gateway v2.8: header normalization\nchg-88 2026-12-08T12:15:00Z config search-gateway region=all: Istio EnvoyFilter local rate limit: tokens_per_fill 1000 -> 100",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"429\" for search-gateway (2 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-88",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The 429s come from config change chg-88. At 12:15Z today it lowered search-gateway's Istio EnvoyFilter local rate limit (tokens_per_fill) from 1000 to 100. The runbook says the limit is tuned to 1000 rps, so partner traffic was being throttled at a tenth of the intended rate. The runbook lets on-call roll back config changes, so I rolled back chg-88, which puts the limit back to 1000. Two things I didn't confirm. First, the gateway logs had no lines with '429' (only 2 lines were searched), which fits Envoy rejecting requests before they reach the app. Second, I haven't yet checked the metrics or logs after the rollback to see the 429s stop, so the fix isn't verified. The earlier deploy chg-86 (v2.8 header normalization, 2026-12-07) doesn't change rate limiting, so I didn't consider it the cause. I didn't open an incident. The search team owns this service and should check partner 429 rates and find out why chg-88 was made.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-88\"}",
+    "role": "assistant"
+  }
+]

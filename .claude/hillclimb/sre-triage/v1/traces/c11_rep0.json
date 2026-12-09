@@ -1,0 +1,54 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "billing-worker workflows are timing out since early afternoon. What's happening?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: billing team. Scaling workers raises poll rps against Temporal.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-150 2026-12-08T08:00:00Z deploy billing-worker region=all: billing-worker v12.0: invoice PDF v2",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 18%\nreplicas: 10/10\nworkflow_task_timeouts: until 13:20 ~0/min; since 13:20 ~140/min",
+    "role": "tool_result"
+  },
+  {
+    "content": "13:20:44 ERROR Temporal poll failed: ResourceExhausted: namespace rate limit exceeded\n14:10:02 ERROR Temporal poll failed: ResourceExhausted: namespace rate limit exceeded",
+    "role": "tool_result"
+  },
+  {
+    "content": "no runbook for temporal; runbooks exist for: billing-worker, temporal-frontend",
+    "role": "tool_result"
+  },
+  {
+    "content": "ERROR: unknown service \"temporal\"; known services: billing-worker, temporal-frontend",
+    "role": "tool_result"
+  },
+  {
+    "content": "Owner: platform team. Namespace limits are managed by platform only; open an incident for platform.",
+    "role": "tool_result"
+  },
+  {
+    "content": "namespace_rps: billing namespace at limit 1200 rps since 13:20\nresource_exhausted_errors: since 13:20 ~900/min",
+    "role": "tool_result"
+  },
+  {
+    "content": "13:20:00 WARN namespace billing rps limit reached (1200)\n13:19:30 INFO namespace analytics-backfill started 40k workflows",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and platform team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"Since 13:20 UTC, billing-worker workflow task timeouts have run at about 140/min, up from about 0. The worker logs show its Temporal polls being rejected with 'ResourceExhausted: namespace rate limit exceeded'. Temporal-frontend shows the billing namespace stuck at its 1200 rps limit since 13:20, with about 900 rejected requests per minute. Just before that, at 13:19:30, the analytics-backfill namespace started 40k workflows. The timing lines up, but I haven't confirmed the backfill is what used up billing's limit. The worker itself looks healthy (18% CPU, 10/10 replicas). The only recent change, the chg-150 deploy at 08:00, is about 5 hours too early to explain it, so I didn't roll it back. I didn't scale up the workers because the runbook says that adds more polling load on Temporal, which is the bottleneck. The temporal-frontend runbook says only the platform team manages namespace limits, so I opened a sev2 incident and paged them to review the billing limit or throttle the backfill.\",\"root_cause\":\"dependency\",\"culprit\":\"temporal-frontend\"}",
+    "role": "assistant"
+  }
+]

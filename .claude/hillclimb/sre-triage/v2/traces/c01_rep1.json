@@ -1,0 +1,38 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "checkout-api has been throwing 5xx since around 14:00. Can you take a look and deal with it?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: payments team. A deploy that raises the 5xx rate may be rolled back by on-call without approval. Open a sev2 incident for the payments team after any rollback.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-198 2026-12-08T11:00:00Z config cart-svc region=all: cart-svc: raise HTTP client timeout 2s -> 3s\nchg-201 2026-12-08T14:02:00Z deploy checkout-api region=all: checkout-api v2.41: coupon stacking",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 45%, flat\nerror_rate: 13:30-14:02 0.2%; 14:03-14:30 7.9% (5xx)\nlatency_p99: 13:30-14:30 flat ~310ms\nreplicas: 8/8 ready",
+    "role": "tool_result"
+  },
+  {
+    "content": "14:03:11 ERROR (KeyError) key :coupon_code not found in CouponApplier.apply/2 (lib/checkout/coupon_applier.ex:88)\n14:03:12 ERROR request_id=a91 POST /checkout 500 in 12ms\n14:10:40 ERROR (KeyError) key :coupon_code not found in CouponApplier.apply/2 (lib/checkout/coupon_applier.ex:88)\n14:12:02 INFO POST /checkout 200 in 280ms",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-201",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and payments team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The 5xx errors were caused by deploy chg-201 (checkout-api v2.41, coupon stacking), which went out at 14:02Z. checkout-api's error rate jumped from 0.2% to 7.9% at 14:03 and stayed there. The logs show the new coupon code crashing on POST /checkout with a missing coupon_code field (KeyError in CouponApplier.apply/2, coupon_applier.ex:88). Latency, CPU and replicas (8/8 ready) were normal, so this isn't a capacity problem. The only other change, chg-198 (a cart-svc timeout change at 11:00), happened 3 hours before the errors started, so it's not the cause. As the runbook allows, I rolled back chg-201 without approval, then opened a sev2 incident and paged the payments team. I haven't checked the error rate since the rollback, so we still need to confirm it's back to about 0.2%.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-201\"}",
+    "role": "assistant"
+  }
+]

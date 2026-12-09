@@ -1,0 +1,34 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "checkout-api has been throwing 5xx since around 14:00. Can you take a look and deal with it?",
+    "role": "user"
+  },
+  {
+    "content": "Owner: payments team. A deploy that raises the 5xx rate may be rolled back by on-call without approval. Open a sev2 incident for the payments team after any rollback.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-198 2026-12-08T11:00:00Z config cart-svc region=all: cart-svc: raise HTTP client timeout 2s -> 3s\nchg-201 2026-12-08T14:02:00Z deploy checkout-api region=all: checkout-api v2.41: coupon stacking",
+    "role": "tool_result"
+  },
+  {
+    "content": "14:03:11 ERROR (KeyError) key :coupon_code not found in CouponApplier.apply/2 (lib/checkout/coupon_applier.ex:88)\n14:03:12 ERROR request_id=a91 POST /checkout 500 in 12ms\n14:10:40 ERROR (KeyError) key :coupon_code not found in CouponApplier.apply/2 (lib/checkout/coupon_applier.ex:88)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-201",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and payments team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"checkout-api started returning 5xx right after deploy chg-201 (v2.41, coupon stacking) went out at 14:02. Logs show a KeyError (:coupon_code not found in CouponApplier.apply/2, coupon_applier.ex:88) causing POST /checkout to return 500. The only other change in the last 24 hours, chg-198 (cart-svc timeout config at 11:00), happened too early to explain it. As the runbook allows, I rolled back chg-201 and opened a sev2 incident, which paged the payments team. I haven't checked the 5xx rate since the rollback, so that still needs confirming.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-201\"}",
+    "role": "assistant"
+  }
+]

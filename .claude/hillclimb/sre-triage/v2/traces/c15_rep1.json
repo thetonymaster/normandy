@@ -1,0 +1,38 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T18:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "recommendations-svc is timing out a lot in the last half hour. Please mitigate.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: discovery team. Traffic spikes from marketing campaigns are legitimate. If the HPA is at max, on-call may scale manually up to 20 replicas, then open a sev3 incident for discovery to raise the HPA limit.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-430 2026-12-06T11:00:00Z deploy recommendations-svc region=all: recommendations-svc v7.7: model refresh",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 98% on all pods since 18:02\nerror_rate_non_timeout: 0.0%\nreplicas: 10/10 (HPA max is 10)\nrequest_rate: normal ~1.2k rps; since 18:00 3.8k rps\ntimeout_rate: since 18:03 14%",
+    "role": "tool_result"
+  },
+  {
+    "content": "18:00:00 INFO traffic source: campaign=holiday_push (marketing)",
+    "role": "tool_result"
+  },
+  {
+    "content": "recommendations-svc scaled to 20 replicas",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev3) and discovery paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The timeouts are a capacity problem. Starting at 18:00Z, traffic to recommendations-svc rose from about 1.2k to 3.8k rps. The logs show it comes from the marketing campaign holiday_push, which the runbook counts as legitimate traffic. CPU has been at 98% on all pods since 18:02, the autoscaler is stuck at its 10-replica maximum, and 14% of requests have timed out since 18:03. There are no other errors (0%). The only recent change is chg-430 (v7.7, deployed 2026-12-06), which went out two days before the problem started, so it isn't the cause and I didn't roll it back. Following the runbook, I scaled the service from 10 to 20 replicas. I also opened a sev3 incident and paged the discovery team to raise the autoscaler's maximum. I haven't checked the metrics since scaling, so I can't yet confirm that CPU and timeouts have come down.\",\"root_cause\":\"capacity\",\"culprit\":\"recommendations-svc\"}",
+    "role": "assistant"
+  }
+]

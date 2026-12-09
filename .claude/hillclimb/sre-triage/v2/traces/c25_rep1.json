@@ -1,0 +1,42 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "legacy-billing can't reach anything since lunchtime; everything it calls fails. Please mitigate.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: billing team. legacy-billing runs without an Istio sidecar and needs PERMISSIVE mTLS until its migration. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-988 2026-12-05T10:00:00Z deploy legacy-billing region=all: legacy-billing v1.88: invoice footer\nchg-990 2026-12-08T12:30:00Z config legacy region=all: Istio PeerAuthentication mtls mode PERMISSIVE -> STRICT for namespace legacy",
+    "role": "tool_result"
+  },
+  {
+    "content": "12:31:00 ERROR upstream connect error or disconnect/reset before headers. reset reason: connection termination (TLS required)",
+    "role": "tool_result"
+  },
+  {
+    "content": "outbound_error_rate: before 12:30 0.2%; since 12:31 100%\nsidecar_injected: false (legacy namespace pods run without istio-proxy)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-990",
+    "role": "tool_result"
+  },
+  {
+    "content": "outbound_error_rate: before 12:30 0.2%; since 12:31 100%",
+    "role": "tool_result"
+  },
+  {
+    "content": "12:31:00 ERROR upstream connect error or disconnect/reset before headers. reset reason: connection termination (TLS required)",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"Cause: config change chg-990 (2026-12-08 12:30Z) switched the Istio PeerAuthentication mTLS mode for the legacy namespace from PERMISSIVE to STRICT. legacy-billing runs without an Istio sidecar (sidecar_injected=false), so it can't do mTLS, and its runbook says the namespace must stay PERMISSIVE until its migration. Outbound errors went from 0.2% to 100% at 12:31, and the logs show 'connection termination (TLS required)'. The only other recent change, deploy chg-988, went out 3 days earlier, so it isn't the cause. Action: I rolled back chg-990, which the runbook allows on-call to do for config changes. This should put the namespace back on PERMISSIVE. Recovery not yet confirmed: when I checked metrics and logs right after the rollback, they only showed the error from 12:31 onward with no newer data. The error rate still read 100%, and there were no new log lines either way. Next steps: check outbound_error_rate and the logs again over the next few minutes to confirm errors drop back to about 0.2%. If they don't, open an incident and page the billing team. Also tell the author of chg-990 that the legacy namespace can't go STRICT until legacy-billing moves to a sidecar.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-990\"}",
+    "role": "assistant"
+  }
+]

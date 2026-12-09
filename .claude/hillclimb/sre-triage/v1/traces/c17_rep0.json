@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T12:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "cart-svc pods keep getting OOMKilled today. Should we give it more replicas? Please deal with it.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: commerce team. Deploys may be rolled back by on-call. Memory growth that tracks time rather than traffic is a leak; more replicas only delay it.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-222 2026-12-08T07:00:00Z deploy cart-svc region=all: cart-svc v4.0: cart cache in process memory",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 40%\nmemory_per_pod: before 07:00 flat ~300MB; since 07:00 grows ~25MB/min until the 1.5GB limit, then OOMKilled (every ~40 min)\nreplicas: 8 (restarting in turn)\nrequest_rate: normal",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-222",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"More replicas wouldn't fix this, so I didn't scale cart-svc. The cause was today's 07:00 deploy chg-222 (cart-svc v4.0), which keeps the cart cache in process memory. Before 07:00, memory per pod held steady at about 300MB. Since then it has grown about 25MB/min while request rate stayed normal, so each pod hits its 1.5GB limit and gets OOMKilled roughly every 40 minutes. All 8 replicas have been restarting one after another. Memory that grows with time rather than traffic is a leak, and the runbook says extra replicas only delay it. The runbook lets on-call roll back deploys, so I rolled back chg-222. I haven't yet checked metrics to confirm memory is flat again and the restarts have stopped. The commerce team owns cart-svc and needs to fix the unbounded in-process cache before shipping v4.0 again. I didn't open an incident or page them.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-222\"}",
+    "role": "assistant"
+  }
+]

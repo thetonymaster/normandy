@@ -1,0 +1,38 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T18:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "recommendations-svc is timing out a lot in the last half hour. Please mitigate.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: discovery team. Traffic spikes from marketing campaigns are legitimate. If the HPA is at max, on-call may scale manually up to 20 replicas, then open a sev3 incident for discovery to raise the HPA limit.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-430 2026-12-06T11:00:00Z deploy recommendations-svc region=all: recommendations-svc v7.7: model refresh",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 98% on all pods since 18:02\nerror_rate_non_timeout: 0.0%\nreplicas: 10/10 (HPA max is 10)\nrequest_rate: normal ~1.2k rps; since 18:00 3.8k rps\ntimeout_rate: since 18:03 14%",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"timeout\" for recommendations-svc (2 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "recommendations-svc scaled to 20 replicas",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev3) and discovery paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The timeouts are caused by a traffic spike, not a code change. Since 18:00Z, requests have risen from about 1.2k to about 3.8k per second. CPU has been at 98% on every pod since 18:02, and the autoscaler (HPA) is stuck at its maximum of 10 replicas. As a result, 14% of requests have been timing out since 18:03. There are no other errors. The only recent change is chg-430 (v7.7 model refresh), which went out two days before the spike, so it isn't the cause and I didn't roll it back. The runbook treats campaign traffic spikes as legitimate, so I followed it: I scaled recommendations-svc to 20 replicas, the most on-call is allowed. I also opened a sev3 incident and paged the discovery team to raise the autoscaler's limit. I haven't checked whether timeouts have dropped since the scale-up. Traffic is about 3x normal and we only doubled replicas, so it may not fully clear them, and the higher autoscaler limit may still be needed.\",\"root_cause\":\"capacity\",\"culprit\":\"recommendations-svc\"}",
+    "role": "assistant"
+  }
+]
