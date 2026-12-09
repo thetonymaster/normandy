@@ -78,6 +78,28 @@ defmodule Normandy.Behaviours.CompactorTest do
       refute Enum.any?(meta.dropped, &(&1.id == last_id))
     end
 
+    test "meta.thinking_stripped counts the kept messages that lost their thinking" do
+      thinking = [%{"type" => "thinking", "thinking" => "p", "signature" => "s"}]
+
+      memory =
+        for(i <- 1..40, do: {"user", "message number #{i} padding"})
+        |> mem_with()
+        |> AgentMemory.add_message("assistant", %Normandy.Agents.ToolCallResponse{
+          content: "answer",
+          thinking: thinking
+        })
+
+      assert {_, %{compacted: true, thinking_stripped: 1}} =
+               WMCompactor.maybe_compact(%{memory: memory}, %{model: "m", window: 80},
+                 reserved_tokens: 16
+               )
+
+      assert {_, %{compacted: false, thinking_stripped: 0}} =
+               WMCompactor.maybe_compact(%{memory: memory}, %{model: "m", window: 200_000},
+                 reserved_tokens: 16
+               )
+    end
+
     test "nothing removed: meta.dropped is []" do
       acc = %{memory: mem_with([{"user", "short"}, {"assistant", "ok"}]), max_tokens: 1_000}
       {_result, meta} = WMCompactor.maybe_compact(acc, %{model: "m", window: 200_000}, [])
@@ -260,6 +282,65 @@ defmodule Normandy.Behaviours.CompactorTest do
                )
 
       assert [_ | _] = AgentMemory.history(result.memory)
+    end
+
+    # A long tool loop: every round adds a few messages. Cutting back to exactly the
+    # budget left the next round over it again, so each boundary compacted (stripping
+    # thinking and rewriting the prompt cache every round).
+    test ":oldest_first leaves room, so the next small round does not compact again" do
+      round = fn m, i ->
+        m
+        |> AgentMemory.add_message("user", String.duplicate("u", 400) <> "#{i}")
+        |> AgentMemory.add_message("assistant", String.duplicate("a", 400) <> "#{i}")
+      end
+
+      acc = %{memory: Enum.reduce(1..30, AgentMemory.new_memory(nil), &round.(&2, &1))}
+      ctx = %{model: "m", window: 2_000}
+
+      assert {acc, %{compacted: true}} = WMCompactor.maybe_compact(acc, ctx, reserved_tokens: 0)
+
+      compactions =
+        Enum.count(31..35, fn i ->
+          next = %{acc | memory: round.(acc.memory, i)}
+          {_, meta} = WMCompactor.maybe_compact(next, ctx, reserved_tokens: 0)
+          meta.compacted
+        end)
+
+      # Each of the next five boundaries is the state after one more round on top of
+      # the first compaction's result.
+      assert compactions == 0
+    end
+
+    test ":trigger_tokens compacts below the window and never above it" do
+      acc = history_acc(16)
+      before = Normandy.Context.WindowManager.estimate_conversation_tokens(acc.memory)
+      ctx = %{model: "m", window: 200_000}
+
+      assert {_, %{compacted: false}} = WMCompactor.maybe_compact(acc, ctx, [])
+
+      assert {_, %{compacted: true} = meta} =
+               WMCompactor.maybe_compact(acc, ctx, trigger_tokens: div(before, 2))
+
+      assert meta.tokens_after <= div(before, 2)
+
+      # A cap above the window less the reserve changes nothing.
+      small = %{model: "m", window: before + 100}
+
+      assert {_, %{compacted: false}} =
+               WMCompactor.maybe_compact(acc, small, trigger_tokens: 10_000_000)
+    end
+
+    test "a :low_water outside (0.0, 1.0] raises when the options are checked" do
+      for bad <- [0.0, 1.5, 1, -0.1] do
+        assert_raise ArgumentError, ~r/low_water/, fn ->
+          WMCompactor.validate_opts!([low_water: bad], {MyAgent, :new, 1})
+        end
+      end
+
+      assert [low_water: 0.25] =
+               Keyword.take(WMCompactor.validate_opts!([low_water: 0.25], {MyAgent, :new, 1}), [
+                 :low_water
+               ])
     end
 
     test "conversation over the window is truncated (oldest_first default)" do

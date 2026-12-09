@@ -924,7 +924,7 @@ defmodule Normandy.Agents.BaseAgent.Handlers do
 
     :telemetry.execute(
       [:normandy, :agent, :compaction],
-      Map.take(meta, [:tokens_before, :tokens_after, :tokens_removed]),
+      Map.take(meta, [:tokens_before, :tokens_after, :tokens_removed, :thinking_stripped]),
       %{
         agent_name: config.name,
         model: config.model,

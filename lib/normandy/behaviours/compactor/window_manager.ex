@@ -29,13 +29,17 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
   `:reserved_tokens` is the answer's room, by default the agent's `max_tokens`; a reserve
   at or above the window raises `ArgumentError`; `:strategy` goes to
   `WindowManager.new/1`; `:summary_max_tokens` is the `:summarize` strategy's summary
-  budget (default: the agent's `max_tokens`). The 1.x name `:max_tokens` for the pin
+  budget (default: the agent's `max_tokens`); `:low_water` is the share of the budget a
+  compaction cuts the history to (default `0.5`), so the rounds after it fit again and a
+  long tool loop compacts once per cycle rather than at every boundary; `:trigger_tokens`
+  caps the budget below the window (compact earlier than the window forces). The 1.x name `:max_tokens` for the pin
   raises `ArgumentError`.
   Any other key raises `ArgumentError` when the agent is built (`BaseAgent.init/1`, DSL
   `new/1`) or its template is rebuilt.
   The `:summarize` strategy needs `acc.client`; if summarization fails it returns the
   original `acc` with `%{compacted: false, error: reason}` rather than crashing the turn.
-  Its meta carries `:dropped`, the removed entries (see `Normandy.Behaviours.Compactor`).
+  Its meta carries `:dropped`, the removed entries (see `Normandy.Behaviours.Compactor`),
+  and `:thinking_stripped`, how many kept messages lost their thinking.
   """
   @behaviour Normandy.Behaviours.Compactor
 
@@ -70,6 +74,23 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
                    doc:
                      "`max_tokens` of the `:summarize` strategy's summary call (default `nil`: " <>
                        "the agent's `max_tokens`, else 16_000). Thinking shares it."
+                 ],
+                 low_water: [
+                   type:
+                     Normandy.Context.WindowManager.__opts_schema__(:new).schema
+                     |> Keyword.fetch!(:low_water)
+                     |> Keyword.fetch!(:type),
+                   doc:
+                     "The share of the budget a compaction cuts the history to (default " <>
+                       "`Normandy.Context.WindowManager.new/1`'s, `0.5`)."
+                 ],
+                 trigger_tokens: [
+                   type: {:or, [:pos_integer, nil]},
+                   default: nil,
+                   doc:
+                     "Compact when the next request (prompt and history) would pass this many " <>
+                       "tokens, if that is below the window less the reserve (default `nil`: " <>
+                       "the window less the reserve)."
                  ]
                )
 
@@ -184,14 +205,16 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
     # the history (ctx.prompt_tokens, AX-12). The room left for the request, in estimated
     # tokens, is the window less the answer's reserve over the token ratio. A prompt that
     # leaves no room keeps the budget at one token, so the strategy keeps only what it must.
-    request_room = floor((window - reserved) / ratio)
+    # :trigger_tokens lowers the limit below the window; it never raises it.
+    limit = min(window - reserved, Keyword.get(opts, :trigger_tokens) || window)
+    request_room = floor(limit / ratio)
 
     WM.new(
       [
         max_tokens: window,
         reserved_tokens: min(window - request_room + prompt_tokens, window - 1)
       ] ++
-        Keyword.take(opts, [:strategy, :summary_max_tokens])
+        Keyword.take(opts, [:strategy, :summary_max_tokens, :low_water])
     )
   end
 
@@ -224,6 +247,7 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
          tokens_before: before,
          tokens_after: before,
          tokens_removed: 0,
+         thinking_stripped: 0,
          strategy: manager.strategy,
          dropped: []
        }}
@@ -244,6 +268,7 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
            tokens_before: before,
            tokens_after: after_tokens,
            tokens_removed: tokens_removed_this_turn(acc.memory, dropped),
+           thinking_stripped: thinking_stripped(acc.memory, dropped),
            strategy: manager.strategy,
            dropped: dropped
          }}
@@ -259,6 +284,19 @@ defmodule Normandy.Behaviours.Compactor.WindowManager do
   defp dropped_entries(before_memory, after_memory) do
     kept = MapSet.new(AgentMemory.entry_chain(after_memory), & &1.id)
     Enum.reject(AgentMemory.entry_chain(before_memory), &MapSet.member?(kept, &1.id))
+  end
+
+  # How many kept messages carried thinking: a compaction strips it from each (it was
+  # produced against the full history), so this is the reasoning the next call loses.
+  defp thinking_stripped(before_memory, dropped) do
+    dropped_ids = MapSet.new(dropped, & &1.id)
+
+    before_memory
+    |> AgentMemory.entry_chain()
+    |> Enum.count(fn entry ->
+      not MapSet.member?(dropped_ids, entry.id) and
+        AgentMemory.drop_thinking(entry.content) != entry.content
+    end)
   end
 
   # Gross estimated tokens of the dropped messages that belong to the current turn:
