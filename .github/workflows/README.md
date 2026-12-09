@@ -42,8 +42,12 @@ Fails unless every job above succeeded; Integration Tests may also be skipped.
 Runs after CI succeeds on a push to `main`. `.github/scripts/release-version.sh` asks
 `cog bump --auto --dry-run` for the next version and releases only when cog names one: a merge with
 only `docs:`, `ci:`, `chore:` or `test:` commits since the last tag publishes nothing. A release bumps
-`@version`, writes the CHANGELOG section and tags (`cog bump --auto`), publishes to Hex, pushes the bump
-commit and the tag, and creates the GitHub release. If `cog` itself fails, the job fails.
+`@version`, writes the CHANGELOG section and tags (`cog bump --auto`), checks that Hex does not already
+have that version (`.github/scripts/hex-version-status.sh`), pushes the bump commit and the tag together
+(`git push --atomic`), then publishes to Hex and creates the GitHub release. If `main` moved during the
+run, the push is refused and nothing is published: the newer merge's own run releases it. If the publish
+fails after the push, re-run the workflow: with nothing new to release, it publishes the tag `main` is
+at when Hex lacks it. If `cog` itself fails, the job fails.
 
 ### Caching Strategy
 
