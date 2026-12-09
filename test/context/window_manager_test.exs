@@ -424,9 +424,10 @@ defmodule Normandy.Context.WindowManagerTest do
       {new, old_turn, AgentMemory.get_current_turn_id(new)}
     end
 
+    # Both tests need part of the earlier turn kept: low_water 1.0 cuts to the whole limit.
     test "oldest_first keeps each kept message's original turn_id" do
       {memory, old_turn, new_turn} = two_turn_memory()
-      manager = WindowManager.new(max_tokens: 80, reserved_tokens: 16)
+      manager = WindowManager.new(max_tokens: 80, reserved_tokens: 16, low_water: 1.0)
 
       {:ok, %{memory: compacted}} = WindowManager.ensure_within_limit(%{memory: memory}, manager)
 
@@ -439,7 +440,7 @@ defmodule Normandy.Context.WindowManagerTest do
 
     test "delete_turn/2 still removes only the old turn after a compaction" do
       {memory, old_turn, new_turn} = two_turn_memory()
-      manager = WindowManager.new(max_tokens: 80, reserved_tokens: 16)
+      manager = WindowManager.new(max_tokens: 80, reserved_tokens: 16, low_water: 1.0)
       {:ok, %{memory: compacted}} = WindowManager.ensure_within_limit(%{memory: memory}, manager)
 
       remaining = compacted |> AgentMemory.delete_turn(old_turn) |> AgentMemory.messages()

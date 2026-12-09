@@ -49,13 +49,15 @@ defmodule Normandy.Context.WindowManager do
           max_tokens: pos_integer(),
           reserved_tokens: non_neg_integer(),
           strategy: strategy(),
-          summary_max_tokens: pos_integer() | nil
+          summary_max_tokens: pos_integer() | nil,
+          low_water: float()
         }
 
   defstruct max_tokens: nil,
             reserved_tokens: 4096,
             strategy: :oldest_first,
-            summary_max_tokens: nil
+            summary_max_tokens: nil,
+            low_water: 0.5
 
   @new_opts_schema NimbleOptions.new!(
                      max_tokens: [
@@ -83,8 +85,24 @@ defmodule Normandy.Context.WindowManager do
                          "`max_tokens` of the `:summarize` strategy's summary call; `nil` is " <>
                            "`Normandy.Context.Summarizer`'s default (the agent's `max_tokens`, " <>
                            "else 16_000)."
+                     ],
+                     low_water: [
+                       type: {:custom, __MODULE__, :check_low_water, []},
+                       default: 0.5,
+                       doc:
+                         "The share of the limit a compaction cuts the history to (`0.0 < x <= " <>
+                           "1.0`): `:oldest_first` keeps the newest messages that fit in it, " <>
+                           "`:summarize` keeps that much beside the summary. Below `1.0` the " <>
+                           "next rounds fit again, so a long tool loop compacts once per cycle, " <>
+                           "not at every boundary."
                      ]
                    )
+
+  @doc false
+  def check_low_water(x) when is_float(x) and x > 0.0 and x <= 1.0, do: {:ok, x}
+
+  def check_low_water(x),
+    do: {:error, "expected a float greater than 0.0 and at most 1.0, got: #{inspect(x)}"}
 
   @doc false
   # The compactor (Behaviours.Compactor.WindowManager) takes :strategy's type from here.
@@ -116,7 +134,8 @@ defmodule Normandy.Context.WindowManager do
       max_tokens: Keyword.fetch!(opts, :max_tokens),
       reserved_tokens: Keyword.fetch!(opts, :reserved_tokens),
       strategy: Keyword.fetch!(opts, :strategy),
-      summary_max_tokens: Keyword.fetch!(opts, :summary_max_tokens)
+      summary_max_tokens: Keyword.fetch!(opts, :summary_max_tokens),
+      low_water: Keyword.fetch!(opts, :low_water)
     }
   end
 
@@ -240,12 +259,13 @@ defmodule Normandy.Context.WindowManager do
 
       # Start the kept window at a user message (see AgentMemory.keep_count/2);
       # a newest message larger than the target keeps its turn rather than
-      # emptying the memory.
+      # emptying the memory. The kept part is cut to the low-water share of the
+      # target, so the next rounds fit before the next compaction.
       keep =
         entries
         |> Enum.reverse()
         |> Enum.map(& &1.role)
-        |> AgentMemory.keep_count(max(newest_fitting(entries, target_tokens), 1))
+        |> AgentMemory.keep_count(max(newest_fitting(entries, low_water(manager)), 1))
 
       # Each kept message stays under its entry id (a compactor reports what it dropped
       # by entry id) and turn, with its stored content.
@@ -269,9 +289,9 @@ defmodule Normandy.Context.WindowManager do
     if current_tokens <= target_tokens do
       {:ok, agent}
     else
-      # Keep approximately half the target tokens worth of recent messages
+      # Keep the low-water share of the target as recent messages (half by default)
       # and summarize the rest
-      keep_messages = estimate_messages_for_tokens(agent.memory, div(target_tokens, 2))
+      keep_messages = estimate_messages_for_tokens(agent.memory, low_water(manager))
 
       # A nil budget is the Summarizer's default.
       Summarizer.compress_conversation(
@@ -281,6 +301,10 @@ defmodule Normandy.Context.WindowManager do
       )
     end
   end
+
+  # The tokens a compaction keeps: the low-water share of the limit.
+  defp low_water(%__MODULE__{} = manager),
+    do: floor((manager.max_tokens - manager.reserved_tokens) * manager.low_water)
 
   defp summary_budget(%__MODULE__{summary_max_tokens: nil}), do: []
   defp summary_budget(%__MODULE__{summary_max_tokens: n}), do: [max_tokens: n]

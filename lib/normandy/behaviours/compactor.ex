@@ -49,9 +49,12 @@ defmodule Normandy.Behaviours.Compactor do
   (`Normandy.Components.AgentMemory.drop_thinking/1`): they were produced with the
   full history in place, and the API can reject them after a summary or a cut (it
   validates replayed thinking against what came before it). The open round loses its
-  reasoning; it is the documented recovery for keep-tail compaction.
-  `Compactor.WindowManager` does both: it compacts only over the window, at any
-  boundary, and its strategies strip the kept messages' thinking.
+  reasoning, and Anthropic's guidance is not to compact in the middle of a tool round, so
+  treat it as the fallback for a conversation that no longer fits, not the routine path.
+  `Compactor.WindowManager` does both: it compacts only over its budget, at any
+  boundary, and its strategies strip the kept messages' thinking; its `:low_water` cut
+  leaves room for the rounds after it, so a long tool loop crosses the budget once per
+  cycle rather than at every boundary.
   """
 
   @type ctx :: %{
