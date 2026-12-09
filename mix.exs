@@ -14,11 +14,6 @@ defmodule Normandy.MixProject do
       consolidate_protocols: Mix.env() != :test,
       elixirc_paths: elixirc_paths(Mix.env()),
       dialyzer: dialyzer(),
-      # cowlib is test-only (Bypass -> plug_cowboy -> cowboy, and ex_mcp); 43966 has no fix in
-      # any release. Hex warns once an entry no longer matches the lock.
-      hex: [
-        ignore_advisories: ["EEF-CVE-2026-43966"]
-      ],
       test_coverage: [summary: [threshold: 60]],
       # test/fixtures holds data and the script that generates it, not tests: without this,
       # `mix test` warns that they match no :test_load_filters.
