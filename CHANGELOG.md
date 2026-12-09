@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - - -
+## [v2.5.4](https://github.com/thetonymaster/normandy/compare/a0fec644457f8437f592654d747730c605db8ddc..v2.5.4) - 2026-12-09
+#### Bug Fixes
+- compaction leaves room so a long tool loop compacts once per cycle (#74) - ([a2f2b03](https://github.com/thetonymaster/normandy/commit/a2f2b03cc3f30e62df49fb9da97b5625c2c6296a)) - Antonio Cabrera
+- a resumed turn counts the iterations its pause continuations spent (#72) - ([ecdd9dc](https://github.com/thetonymaster/normandy/commit/ecdd9dceff6ff35d52a3323eb77dd1d1e879e2e7)) - Antonio Cabrera
+#### Tests
+- add the SRE-triage tool-loop eval and its effort sweep (#75) - ([58c1242](https://github.com/thetonymaster/normandy/commit/58c1242c94d5351efc6d7839b9202e17a189854e)) - Antonio Cabrera
+- on_turn_end sees the same outcome from run/3 and Turn.Server (#71) - ([a0fec64](https://github.com/thetonymaster/normandy/commit/a0fec644457f8437f592654d747730c605db8ddc)) - Antonio Cabrera
+#### Continuous Integration
+- push the release tag before publishing to Hex (#77) - ([e4c8d5f](https://github.com/thetonymaster/normandy/commit/e4c8d5f56d00e1464aacd5b712e038db5bb20f4e)) - Antonio Cabrera
+#### Miscellaneous Chores
+- update dependencies with security advisories (#76) - ([72a38e5](https://github.com/thetonymaster/normandy/commit/72a38e51c9874cf811a2632a9d6962dbf8c29996)) - Antonio Cabrera
+
+- - -
+
 ## [v2.5.2](https://github.com/thetonymaster/normandy/compare/5641ce49aa37d0e6312d39629e512fdb4491e2d3..v2.5.2) - 2026-10-24
 #### Bug Fixes
 - refuse a :handlers set with a custom dispatch_tools (#65) - ([1840892](https://github.com/thetonymaster/normandy/commit/184089242e1aaa652c1bc2c4d7bb34511dbba173)) - Antonio Cabrera
