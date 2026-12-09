@@ -9,7 +9,7 @@ Normandy is an Elixir library for building AI agents with structured schemas, va
 ## Common Commands
 
 ### Development
-- `mix precommit` - Run before committing: `compile --warnings-as-errors`, `xref graph --format cycles --label compile-connected` (no cycle above 4 files), `deps.unlock --check-unused`, `format`, `credo --strict`, `dialyzer`, `test --warnings-as-errors` (runs in MIX_ENV=test)
+- `mix precommit` - Run before committing: `compile --warnings-as-errors`, `xref graph --format cycles --label compile-connected --min-cycle-size 5 --fail-above 0` (no cycle above 4 files), `deps.unlock --check-unused`, `format`, `credo --strict`, `dialyzer`, `test --warnings-as-errors` (runs in MIX_ENV=test)
 - `mix compile` - Compile the project
 - `mix format` - Format code according to .formatter.exs
 - `mix test` - Run all tests
