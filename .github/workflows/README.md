@@ -46,8 +46,8 @@ only `docs:`, `ci:`, `chore:` or `test:` commits since the last tag publishes no
 have that version (`.github/scripts/hex-version-status.sh`), pushes the bump commit and the tag together
 (`git push --atomic`), then publishes to Hex and creates the GitHub release. If `main` moved during the
 run, the push is refused and nothing is published: the newer merge's own run releases it. If the publish
-fails after the push, re-run the workflow: with nothing new to release, it publishes the tag `main` is
-at when Hex lacks it. If `cog` itself fails, the job fails.
+fails after the push, re-run the workflow: with nothing new to release, it checks out the newest tag and
+publishes it when Hex lacks it, even if commits that release nothing have landed on `main` since. If `cog` itself fails, the job fails.
 
 ### Caching Strategy
 

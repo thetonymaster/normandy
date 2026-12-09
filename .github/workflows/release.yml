@@ -92,21 +92,24 @@ jobs:
         if: steps.bump_check.outputs.release == 'true'
         run: git push --atomic origin HEAD:main "${{ steps.tag.outputs.tag }}"
 
-      # With nothing new to release, re-running this workflow publishes the latest tag if
-      # Hex lacks it (a publish that failed after its push), when main is at that tag.
+      # With nothing new to release, a re-run publishes the newest tag if Hex lacks it (a
+      # publish that failed after its push), from that tag's checkout: commits that
+      # release nothing (docs:, ci:, ...) may have moved main past it since.
       - name: Find an unpublished tag
         id: retry
         if: steps.bump_check.outputs.release != 'true'
         run: |
-          tag="$(git describe --tags --exact-match HEAD 2>/dev/null)" || { echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; }
-          .github/scripts/hex-version-status.sh "$tag" > status.out
-          if grep -q '^on_hex=false$' status.out; then
+          tag="$(git describe --tags --abbrev=0)"
+          # Not piped: a Hex outage must fail this step, not read as "nothing to publish".
+          status="$(.github/scripts/hex-version-status.sh "$tag")"
+          if [ "$status" = "on_hex=false" ]; then
+            git checkout --quiet "$tag"
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "Publishing $tag, which Hex does not have, from its own checkout."
           else
             echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
-          rm -f status.out
 
       - name: Fetch dependencies
         if: steps.bump_check.outputs.release == 'true' || steps.retry.outputs.publish == 'true'
