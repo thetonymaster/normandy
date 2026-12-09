@@ -19,6 +19,36 @@ defmodule Normandy.Components.DateTimeProvider do
 
       ## Current Date
       2026-09-30
+
+  ## Long-lived sessions
+
+  The system prompt is the start of the cached prefix. When a session crosses UTC
+  midnight, the new date changes the system prompt. The next call rebuilds the prompt
+  cache, and the earlier thinking blocks are left out of the request. A session that
+  lasts longer than a day (a `Normandy.Agents.Turn.Server` session, for example) can
+  date each turn's input instead. Each new turn then adds its date at the end of the
+  conversation, and nothing that was already sent changes:
+
+      defmodule MyApp.Hooks.DateStamp do
+        use Normandy.Behaviours.Hooks
+
+        alias Normandy.Agents.BaseAgentInputSchema
+
+        @impl true
+        def on_prompt(%BaseAgentInputSchema{chat_message: text} = input, _ctx, _opts)
+            when is_binary(text),
+            do: {:cont, %{input | chat_message: stamp(text)}}
+
+        def on_prompt(text, _ctx, _opts) when is_binary(text), do: {:cont, stamp(text)}
+        def on_prompt(input, _ctx, _opts), do: {:cont, input}
+
+        defp stamp(text), do: "[today: \#{Date.utc_today()}] " <> text
+      end
+
+  Register the hook with `behaviours: %Normandy.Behaviours.Config{hooks:
+  [{MyApp.Hooks.DateStamp, []}]}` in place of this provider. See the hooks guide.
+  Earlier turns keep the dates they were sent with, so the model can also see that
+  time has passed.
   """
 
   @type t :: %__MODULE__{}
