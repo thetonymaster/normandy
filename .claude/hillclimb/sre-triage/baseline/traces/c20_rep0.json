@@ -1,0 +1,26 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:25:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "checkout-api error-rate alert (> 1%) fired at 14:10. Please check whether we need to do anything.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: payments team. A scheduled k6 load test runs every Tuesday at 14:00 and may trip the error-rate alert briefly. No action needed when errors come only from k6.",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: 14:00-14:09 0.1%; 14:09-14:11 1.2%; 14:11-now 0.1%\nerror_rate_by_client: the 14:09-14:11 errors all from user_agent k6-loadtest",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-198 2026-12-08T11:00:00Z config cart-svc region=all: cart-svc: raise HTTP client timeout 2s -> 3s",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"No action is needed. checkout-api's error rate rose to 1.2% between 14:09 and 14:11 UTC, then fell back to its usual 0.1%, where it still is. Every error in that window came from the k6-loadtest user agent. That is the weekly k6 load test, which runs Tuesdays at 14:00, and today (2026-12-08) is a Tuesday. The checkout-api runbook, owned by the payments team, says this test can briefly trip the error-rate alert and needs no action when the errors come only from k6, which is the case here. The only production change in the last 24 hours was chg-198 at 11:00 UTC, which raised cart-svc's HTTP client timeout from 2s to 3s. It doesn't line up with the alert and the errors don't point to it, so I don't think it's related. I didn't roll anything back, scale anything or open an incident.\",\"root_cause\":\"no_incident\",\"culprit\":\"none\"}",
+    "role": "assistant"
+  }
+]

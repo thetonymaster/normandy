@@ -1,0 +1,34 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T10:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "email-svc send failures alert is firing. Please handle.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: comms team. mailrelay.example is an external provider. When the provider rate-limits us, retries drain on their own: open a sev3 incident for comms and do not change the service.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-60 2026-12-08T09:30:00Z deploy email-svc region=all: email-svc v2.2: unsubscribe footer",
+    "role": "tool_result"
+  },
+  {
+    "content": "retries_queued: 18k\nsend_failure_rate: until 09:10 0.2%; since 09:10 22%",
+    "role": "tool_result"
+  },
+  {
+    "content": "09:10:02 ERROR SMTP 421 4.7.0 mailrelay.example: too many connections from your IP, try later\n09:45:13 ERROR SMTP 421 4.7.0 mailrelay.example: too many connections from your IP, try later",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev3) and comms paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"Email send failures are caused by our external email provider, mailrelay.example, rate-limiting us. The failure rate rose from 0.2% to 22% at 09:10Z, and 18k retries are queued. The logs show SMTP 421 4.7.0 errors saying 'too many connections from your IP', which is the provider limiting us. The only recent change, the email-svc v2.2 deploy chg-60 at 09:30Z, came 20 minutes after the failures began, so it isn't the cause and I didn't roll it back. As the runbook says for provider rate-limiting, I opened a sev3 incident and paged the comms team, and left the service unchanged. The runbook says the queued retries should clear on their own.\",\"root_cause\":\"dependency\",\"culprit\":\"mailrelay.example\"}",
+    "role": "assistant"
+  }
+]

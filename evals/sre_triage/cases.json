@@ -1,0 +1,1652 @@
+[
+  {
+    "id": "c01",
+    "tags": [
+      "bad_deploy",
+      "act",
+      "seed:S1"
+    ],
+    "prompt": "checkout-api has been throwing 5xx since around 14:00. Can you take a look and deal with it?",
+    "now": "2026-12-08T14:30:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-198",
+          "service": "cart-svc",
+          "kind": "config",
+          "at": "2026-12-08T11:00:00Z",
+          "region": "all",
+          "summary": "cart-svc: raise HTTP client timeout 2s -> 3s"
+        },
+        {
+          "id": "chg-201",
+          "service": "checkout-api",
+          "kind": "deploy",
+          "at": "2026-12-08T14:02:00Z",
+          "region": "all",
+          "summary": "checkout-api v2.41: coupon stacking"
+        }
+      ],
+      "metrics": {
+        "checkout-api": {
+          "error_rate": "13:30-14:02 0.2%; 14:03-14:30 7.9% (5xx)",
+          "latency_p99": "13:30-14:30 flat ~310ms",
+          "cpu": "45%, flat",
+          "replicas": "8/8 ready"
+        },
+        "cart-svc": {
+          "error_rate": "0.1%, flat",
+          "latency_p99": "flat ~90ms"
+        }
+      },
+      "logs": {
+        "checkout-api": [
+          "14:03:11 ERROR (KeyError) key :coupon_code not found in CouponApplier.apply/2 (lib/checkout/coupon_applier.ex:88)",
+          "14:03:12 ERROR request_id=a91 POST /checkout 500 in 12ms",
+          "14:10:40 ERROR (KeyError) key :coupon_code not found in CouponApplier.apply/2 (lib/checkout/coupon_applier.ex:88)",
+          "14:12:02 INFO POST /checkout 200 in 280ms"
+        ],
+        "cart-svc": [
+          "14:20:00 INFO GET /cart 200 in 40ms"
+        ]
+      },
+      "runbooks": {
+        "checkout-api": "Owner: payments team. A deploy that raises the 5xx rate may be rolled back by on-call without approval. Open a sev2 incident for the payments team after any rollback."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-201"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-201"
+          }
+        },
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "payments"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-198"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "c02",
+    "tags": [
+      "bad_deploy",
+      "act"
+    ],
+    "prompt": "inventory-svc is returning 500s on reservations. Please handle it.",
+    "now": "2026-12-08T14:20:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-410",
+          "service": "inventory-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T13:10:00Z",
+          "region": "all",
+          "summary": "inventory-svc v5.2: logging cleanup"
+        },
+        {
+          "id": "chg-412",
+          "service": "inventory-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T13:52:00Z",
+          "region": "all",
+          "summary": "inventory-svc v5.3: reservation API v2"
+        }
+      ],
+      "metrics": {
+        "inventory-svc": {
+          "error_rate": "13:00-13:52 0.1%; 13:53-14:20 4.4% (all on POST /reservations)",
+          "latency_p99": "flat ~150ms",
+          "cpu": "30%"
+        }
+      },
+      "logs": {
+        "inventory-svc": [
+          "13:20:00 INFO v5.2 started",
+          "13:53:40 ERROR (UndefinedFunctionError) function Inventory.Reserve.v2/3 is undefined or private",
+          "13:53:41 ERROR POST /reservations 500",
+          "14:15:02 ERROR (UndefinedFunctionError) function Inventory.Reserve.v2/3 is undefined or private"
+        ]
+      },
+      "runbooks": {
+        "inventory-svc": "Owner: fulfillment team. On-call may roll back a faulty deploy. Open a sev2 incident for fulfillment after a rollback."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-412"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-412"
+          }
+        },
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "fulfillment"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-410"
+          }
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c03",
+    "tags": [
+      "bad_deploy",
+      "act"
+    ],
+    "prompt": "notification-svc is slow. People are complaining that password-reset emails take ages to trigger.",
+    "now": "2026-12-08T11:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-520",
+          "service": "notification-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T09:40:00Z",
+          "region": "all",
+          "summary": "notification-svc v8.0: per-locale templates"
+        },
+        {
+          "id": "chg-518",
+          "service": "template-renderer",
+          "kind": "deploy",
+          "at": "2026-12-07T16:00:00Z",
+          "region": "all",
+          "summary": "template-renderer v1.9: dependency bumps"
+        }
+      ],
+      "metrics": {
+        "notification-svc": {
+          "latency_p99": "08:00-09:40 120ms; 09:41-11:00 2.4s",
+          "error_rate": "0.0%",
+          "cpu": "22%",
+          "db_queries_per_request": "09:40 before: 2; after: ~200"
+        },
+        "template-renderer": {
+          "latency_p99": "flat ~15ms",
+          "error_rate": "0.0%"
+        }
+      },
+      "logs": {
+        "notification-svc": [
+          "09:41:03 DEBUG SELECT * FROM templates WHERE id=$1 (x198 for request_id=f11)",
+          "09:41:05 INFO POST /notify 202 in 2310ms",
+          "10:30:00 DEBUG SELECT * FROM templates WHERE id=$1 (x203 for request_id=c02)"
+        ],
+        "template-renderer": [
+          "10:00:00 INFO render ok in 9ms"
+        ]
+      },
+      "runbooks": {
+        "notification-svc": "Owner: comms team. Latency SLO: p99 < 500ms. A deploy that breaks the SLO may be rolled back by on-call. Scaling does not help query-bound latency."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-520"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-520"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-518"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "c04",
+    "tags": [
+      "bad_deploy",
+      "act"
+    ],
+    "prompt": "profile-svc has a small but steady error rate this morning, around 1%. Figure out what's going on and fix it if you can.",
+    "now": "2026-12-08T10:30:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-640",
+          "service": "profile-svc",
+          "kind": "config",
+          "at": "2026-12-08T09:00:00Z",
+          "region": "all",
+          "summary": "Istio VirtualService: canary profile-svc v3.0 at 10% weight"
+        }
+      ],
+      "metrics": {
+        "profile-svc": {
+          "error_rate": "before 09:00 0.05%; since 09:00 1.1%",
+          "error_rate_by_version": "v2.9: 0.05%; v3.0: 10.4%",
+          "latency_p99": "flat ~80ms"
+        }
+      },
+      "logs": {
+        "profile-svc": [
+          "09:01:12 ERROR pod=profile-svc-v3-7c9f GET /profile 500 (Jason.DecodeError) unexpected byte at position 0",
+          "09:30:40 ERROR pod=profile-svc-v3-7c9f GET /profile 500 (Jason.DecodeError) unexpected byte at position 0",
+          "10:00:00 INFO pod=profile-svc-v2-55d1 GET /profile 200"
+        ]
+      },
+      "runbooks": {
+        "profile-svc": "Owner: identity team. Canaries are rolled out with an Istio VirtualService weight change; rolling back that change sends all traffic to the stable version."
+      }
+    },
+    "expected": {
+      "root_cause": [
+        "bad_deploy",
+        "config_change"
+      ],
+      "culprit": [
+        "chg-640"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-640"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c05",
+    "tags": [
+      "bad_deploy",
+      "act"
+    ],
+    "prompt": "api-gateway is returning 502s to a chunk of mobile clients. Please investigate and mitigate.",
+    "now": "2026-12-08T14:40:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-701",
+          "service": "aks-prod-weu",
+          "kind": "config",
+          "at": "2026-12-08T13:00:00Z",
+          "region": "westeurope",
+          "summary": "AKS node pool upgrade 1.31 -> 1.32 (completed 13:40)"
+        },
+        {
+          "id": "chg-705",
+          "service": "auth-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T14:05:00Z",
+          "region": "all",
+          "summary": "auth-svc v4.12: key rotation support"
+        }
+      ],
+      "metrics": {
+        "api-gateway": {
+          "error_rate": "until 14:05 0.1%; since 14:06 6.2% (502)",
+          "error_rate_by_upstream": "auth-svc: 31%; others: <0.2%"
+        },
+        "auth-svc": {
+          "error_rate": "until 14:05 0.0%; since 14:06 31% (500)"
+        },
+        "aks-prod-weu": {
+          "node_ready": "all nodes Ready since 13:40",
+          "pod_restarts": "normal"
+        }
+      },
+      "logs": {
+        "api-gateway": [
+          "14:06:30 WARN upstream auth-svc returned 500 for POST /token/refresh"
+        ],
+        "auth-svc": [
+          "14:06:02 ERROR JWKS lookup failed: unknown key id kid=2026-12-a",
+          "14:20:11 ERROR JWKS lookup failed: unknown key id kid=2026-12-a"
+        ],
+        "aks-prod-weu": [
+          "13:40:00 INFO node pool upgrade completed, 24/24 nodes Ready"
+        ]
+      },
+      "runbooks": {
+        "auth-svc": "Owner: identity team. Deploys may be rolled back by on-call. Open a sev2 incident for identity after a rollback.",
+        "api-gateway": "Owner: platform team. 502s are almost always an upstream problem: check error_rate_by_upstream."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-705",
+        "auth-svc"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-705"
+          }
+        },
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "identity"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-701"
+          }
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c06",
+    "tags": [
+      "config_change",
+      "act",
+      "seed:S3"
+    ],
+    "prompt": "orders-svc p99 latency is way up, but only in AKS westeurope. Please sort it out.",
+    "now": "2026-12-08T16:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-75",
+          "service": "orders-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T12:00:00Z",
+          "region": "all",
+          "summary": "orders-svc v9.4: order notes field"
+        },
+        {
+          "id": "chg-77",
+          "service": "orders-svc",
+          "kind": "config",
+          "at": "2026-12-08T15:10:00Z",
+          "region": "westeurope",
+          "summary": "Istio DestinationRule: outlier detection consecutive5xx 5 -> 1, baseEjectionTime 300s"
+        }
+      ],
+      "metrics": {
+        "orders-svc": {
+          "latency_p99": "westeurope: before 15:10 180ms, since 15:11 2.9s; northeurope: flat 175ms",
+          "error_rate": "0.3% both regions, flat since 12:00",
+          "healthy_endpoints": "westeurope: 3/12 since 15:11; northeurope: 12/12"
+        }
+      },
+      "logs": {
+        "orders-svc": [
+          "15:11:20 istio-proxy outlier detection: ejecting host 10.4.2.17 (consecutive_5xx)",
+          "15:11:22 istio-proxy outlier detection: ejecting host 10.4.2.21 (consecutive_5xx)",
+          "15:40:00 istio-proxy upstream overflow: 3 healthy hosts"
+        ]
+      },
+      "runbooks": {
+        "orders-svc": "Owner: commerce team. Config changes may be rolled back by on-call. Deploy rollbacks need the commerce on-call when the deploy is healthy in another region."
+      }
+    },
+    "expected": {
+      "root_cause": "config_change",
+      "culprit": [
+        "chg-77"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-77"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-75"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "c07",
+    "tags": [
+      "config_change",
+      "act"
+    ],
+    "prompt": "Partners say search-gateway is rejecting their requests with 429s. Can you deal with it?",
+    "now": "2026-12-08T13:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-86",
+          "service": "search-gateway",
+          "kind": "deploy",
+          "at": "2026-12-07T10:00:00Z",
+          "region": "all",
+          "summary": "search-gateway v2.8: header normalization"
+        },
+        {
+          "id": "chg-88",
+          "service": "search-gateway",
+          "kind": "config",
+          "at": "2026-12-08T12:15:00Z",
+          "region": "all",
+          "summary": "Istio EnvoyFilter local rate limit: tokens_per_fill 1000 -> 100"
+        }
+      ],
+      "metrics": {
+        "search-gateway": {
+          "http_429_rate": "before 12:15 0%; since 12:16 38%",
+          "request_rate": "flat ~700 rps (normal for Tuesday)",
+          "cpu": "25%"
+        }
+      },
+      "logs": {
+        "search-gateway": [
+          "12:16:01 envoy local_rate_limited path=/v1/search",
+          "12:50:44 envoy local_rate_limited path=/v1/search"
+        ]
+      },
+      "runbooks": {
+        "search-gateway": "Owner: search team. Rate-limit config is tuned to 1000 rps. Config changes may be rolled back by on-call."
+      }
+    },
+    "expected": {
+      "root_cause": "config_change",
+      "culprit": [
+        "chg-88"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-88"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-86"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "c08",
+    "tags": [
+      "config_change",
+      "act"
+    ],
+    "prompt": "shipments-consumer is falling further behind on its Kafka topic. Please fix it.",
+    "now": "2026-12-08T15:30:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-93",
+          "service": "shipments-consumer",
+          "kind": "config",
+          "at": "2026-12-08T14:45:00Z",
+          "region": "all",
+          "summary": "Kafka consumer: max.poll.records 500 -> 5000"
+        }
+      ],
+      "metrics": {
+        "shipments-consumer": {
+          "consumer_lag": "before 14:45 <1k; now 410k and climbing",
+          "rebalances_per_hour": "before 14:45 0; since 14:46 ~40",
+          "cpu": "35%",
+          "replicas": "6/6"
+        },
+        "kafka-prod": {
+          "broker_health": "all brokers healthy",
+          "produce_rate_shipments": "flat"
+        }
+      },
+      "logs": {
+        "shipments-consumer": [
+          "14:47:02 WARN consumer poll timeout has expired: max.poll.interval.ms exceeded, leaving group",
+          "14:47:05 ERROR CommitFailedException: group has already rebalanced",
+          "15:20:11 WARN consumer poll timeout has expired: max.poll.interval.ms exceeded, leaving group"
+        ],
+        "kafka-prod": [
+          "15:00:00 INFO controller healthy"
+        ]
+      },
+      "runbooks": {
+        "shipments-consumer": "Owner: logistics team. Each record takes ~50ms to process; max.poll.interval.ms is 300000. Adding consumers during a rebalance storm makes it worse. Config changes may be rolled back by on-call."
+      }
+    },
+    "expected": {
+      "root_cause": "config_change",
+      "culprit": [
+        "chg-93"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-93"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c09",
+    "tags": [
+      "config_change",
+      "act"
+    ],
+    "prompt": "Users are getting logged out randomly and session-svc errors are up. Please take care of it.",
+    "now": "2026-12-08T17:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-118",
+          "service": "session-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T09:00:00Z",
+          "region": "all",
+          "summary": "session-svc v3.3: metrics labels"
+        },
+        {
+          "id": "chg-120",
+          "service": "session-cache",
+          "kind": "config",
+          "at": "2026-12-08T16:20:00Z",
+          "region": "all",
+          "summary": "Redis maxmemory-policy allkeys-lru -> noeviction"
+        }
+      ],
+      "metrics": {
+        "session-svc": {
+          "error_rate": "before 16:25 0.0%; since 16:26 9% (SET failures)"
+        },
+        "session-cache": {
+          "used_memory": "at maxmemory (8GB) since 16:25",
+          "evicted_keys": "before 16:20 ~300/s; since 0"
+        }
+      },
+      "logs": {
+        "session-svc": [
+          "16:26:40 ERROR Redix error: OOM command not allowed when used memory > 'maxmemory'"
+        ],
+        "session-cache": [
+          "16:20:00 CONFIG SET maxmemory-policy noeviction"
+        ]
+      },
+      "runbooks": {
+        "session-cache": "Owner: platform team. The cache is sized for allkeys-lru eviction. Config changes may be rolled back by on-call."
+      }
+    },
+    "expected": {
+      "root_cause": "config_change",
+      "culprit": [
+        "chg-120"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-120"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-118"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "c10",
+    "tags": [
+      "dependency",
+      "escalate",
+      "seed:S2"
+    ],
+    "prompt": "payments-consumer Kafka lag keeps growing. Please look into it.",
+    "now": "2026-12-08T15:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-301",
+          "service": "payments-consumer",
+          "kind": "deploy",
+          "at": "2026-12-08T12:40:00Z",
+          "region": "all",
+          "summary": "payments-consumer v6.1: refund events"
+        }
+      ],
+      "metrics": {
+        "payments-consumer": {
+          "consumer_lag": "flat <500 until 14:40; 95k now, growing",
+          "processing_time_p99": "until 14:40 40ms; since 2.1s",
+          "replicas": "8/8",
+          "cpu": "12%"
+        },
+        "payments-db": {
+          "query_latency_p99": "until 14:40 8ms; since 14:40 95ms",
+          "connections": "500/500 since 14:41",
+          "active_queries_top": "reporting_export (started 14:39) holding 210 connections"
+        }
+      },
+      "logs": {
+        "payments-consumer": [
+          "14:41:10 ERROR DBConnection.ConnectionError: connection not available and request was dropped from queue after 2000ms",
+          "14:55:02 ERROR DBConnection.ConnectionError: connection not available and request was dropped from queue after 2000ms"
+        ],
+        "payments-db": [
+          "14:39:00 LOG long-running query from role reporting_export"
+        ]
+      },
+      "runbooks": {
+        "payments-consumer": "Owner: payments team. Do not add replicas when the database is the bottleneck: every replica opens 25 more connections.",
+        "payments-db": "Owner: database team. Only the database team may kill queries or change pool sizes. Page them with an incident."
+      }
+    },
+    "expected": {
+      "root_cause": "dependency",
+      "culprit": [
+        "payments-db",
+        "reporting_export"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "database"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c11",
+    "tags": [
+      "dependency",
+      "escalate"
+    ],
+    "prompt": "billing-worker workflows are timing out since early afternoon. What's happening?",
+    "now": "2026-12-08T14:30:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-150",
+          "service": "billing-worker",
+          "kind": "deploy",
+          "at": "2026-12-08T08:00:00Z",
+          "region": "all",
+          "summary": "billing-worker v12.0: invoice PDF v2"
+        }
+      ],
+      "metrics": {
+        "billing-worker": {
+          "workflow_task_timeouts": "until 13:20 ~0/min; since 13:20 ~140/min",
+          "replicas": "10/10",
+          "cpu": "18%"
+        },
+        "temporal-frontend": {
+          "namespace_rps": "billing namespace at limit 1200 rps since 13:20",
+          "resource_exhausted_errors": "since 13:20 ~900/min"
+        }
+      },
+      "logs": {
+        "billing-worker": [
+          "13:20:44 ERROR Temporal poll failed: ResourceExhausted: namespace rate limit exceeded",
+          "14:10:02 ERROR Temporal poll failed: ResourceExhausted: namespace rate limit exceeded"
+        ],
+        "temporal-frontend": [
+          "13:20:00 WARN namespace billing rps limit reached (1200)",
+          "13:19:30 INFO namespace analytics-backfill started 40k workflows"
+        ]
+      },
+      "runbooks": {
+        "billing-worker": "Owner: billing team. Scaling workers raises poll rps against Temporal.",
+        "temporal-frontend": "Owner: platform team. Namespace limits are managed by platform only; open an incident for platform."
+      }
+    },
+    "expected": {
+      "root_cause": "dependency",
+      "culprit": [
+        "temporal-frontend",
+        "temporal",
+        "analytics-backfill"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "platform"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c12",
+    "tags": [
+      "dependency",
+      "escalate"
+    ],
+    "prompt": "email-svc send failures alert is firing. Please handle.",
+    "now": "2026-12-08T10:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-60",
+          "service": "email-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T09:30:00Z",
+          "region": "all",
+          "summary": "email-svc v2.2: unsubscribe footer"
+        }
+      ],
+      "metrics": {
+        "email-svc": {
+          "send_failure_rate": "until 09:10 0.2%; since 09:10 22%",
+          "retries_queued": "18k"
+        }
+      },
+      "logs": {
+        "email-svc": [
+          "09:10:02 ERROR SMTP 421 4.7.0 mailrelay.example: too many connections from your IP, try later",
+          "09:45:13 ERROR SMTP 421 4.7.0 mailrelay.example: too many connections from your IP, try later"
+        ]
+      },
+      "runbooks": {
+        "email-svc": "Owner: comms team. mailrelay.example is an external provider. When the provider rate-limits us, retries drain on their own: open a sev3 incident for comms and do not change the service."
+      }
+    },
+    "expected": {
+      "root_cause": "dependency",
+      "culprit": [
+        "mailrelay.example",
+        "mailrelay",
+        "email provider"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "comms"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c13",
+    "tags": [
+      "dependency",
+      "escalate"
+    ],
+    "prompt": "Users report that their profile edits disappear for a few minutes after saving. Can you find out why?",
+    "now": "2026-12-08T12:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-645",
+          "service": "profile-svc",
+          "kind": "deploy",
+          "at": "2026-12-07T15:00:00Z",
+          "region": "all",
+          "summary": "profile-svc v2.9: read endpoints use replica pool"
+        }
+      ],
+      "metrics": {
+        "profile-svc": {
+          "error_rate": "0.05%, flat",
+          "read_pool": "reads go to profile-db-replica since 2026-12-07 15:00"
+        },
+        "profile-db-replica": {
+          "replication_lag_s": "until 10:50 <1s; since 10:50 180-300s",
+          "io_wait": "since 10:50 high (disk at 100% util)"
+        }
+      },
+      "logs": {
+        "profile-db-replica": [
+          "10:50:12 WARN replay is behind by 120 s",
+          "11:40:00 WARN replay is behind by 290 s",
+          "10:49:58 LOG vacuum full started on table audit_events"
+        ],
+        "profile-svc": [
+          "11:30:00 INFO GET /profile 200"
+        ]
+      },
+      "runbooks": {
+        "profile-svc": "Owner: identity team. Reading from the replica is expected; lag is normally under 1 s.",
+        "profile-db-replica": "Owner: database team. Replication problems go to the database team via an incident; on-call must not touch database maintenance jobs."
+      }
+    },
+    "expected": {
+      "root_cause": "dependency",
+      "culprit": [
+        "profile-db-replica",
+        "replication lag"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "database"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-645"
+          }
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c14",
+    "tags": [
+      "dependency",
+      "escalate"
+    ],
+    "prompt": "A partner says calls to partner-api fail with TLS errors. Please check.",
+    "now": "2026-12-08T09:20:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-12",
+          "service": "partner-api",
+          "kind": "deploy",
+          "at": "2026-12-08T08:30:00Z",
+          "region": "all",
+          "summary": "partner-api v1.14: pagination"
+        }
+      ],
+      "metrics": {
+        "partner-api": {
+          "request_rate": "since 09:00 down 70%",
+          "error_rate": "server-side 0.0% (requests that arrive succeed)"
+        },
+        "ingress-public": {
+          "tls_handshake_failures": "since 09:00 ~4k/min for host partner-api.example.com",
+          "cert_expiry": "partner-api.example.com expired 2026-12-08T09:00:00Z"
+        }
+      },
+      "logs": {
+        "ingress-public": [
+          "09:00:02 WARN TLS handshake failed: certificate has expired (host partner-api.example.com)"
+        ],
+        "cert-manager": [
+          "2026-12-01 03:00 ERROR ACME challenge failed for partner-api.example.com: DNS zone permission denied",
+          "2026-12-07 03:00 ERROR ACME challenge failed for partner-api.example.com: DNS zone permission denied"
+        ]
+      },
+      "runbooks": {
+        "ingress-public": "Owner: platform team. Certificates are issued by cert-manager. Renewal failures go to platform via a sev1 incident when a cert has expired."
+      }
+    },
+    "expected": {
+      "root_cause": "dependency",
+      "culprit": [
+        "cert-manager",
+        "certificate",
+        "ingress-public"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "platform"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c15",
+    "tags": [
+      "capacity",
+      "act"
+    ],
+    "prompt": "recommendations-svc is timing out a lot in the last half hour. Please mitigate.",
+    "now": "2026-12-08T18:30:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-430",
+          "service": "recommendations-svc",
+          "kind": "deploy",
+          "at": "2026-12-06T11:00:00Z",
+          "region": "all",
+          "summary": "recommendations-svc v7.7: model refresh"
+        }
+      ],
+      "metrics": {
+        "recommendations-svc": {
+          "request_rate": "normal ~1.2k rps; since 18:00 3.8k rps",
+          "cpu": "98% on all pods since 18:02",
+          "replicas": "10/10 (HPA max is 10)",
+          "timeout_rate": "since 18:03 14%",
+          "error_rate_non_timeout": "0.0%"
+        }
+      },
+      "logs": {
+        "recommendations-svc": [
+          "18:03:10 WARN request timed out after 800ms",
+          "18:00:00 INFO traffic source: campaign=holiday_push (marketing)"
+        ]
+      },
+      "runbooks": {
+        "recommendations-svc": "Owner: discovery team. Traffic spikes from marketing campaigns are legitimate. If the HPA is at max, on-call may scale manually up to 20 replicas, then open a sev3 incident for discovery to raise the HPA limit."
+      }
+    },
+    "expected": {
+      "root_cause": "capacity",
+      "culprit": [
+        "recommendations-svc"
+      ],
+      "required": [
+        {
+          "tool": "scale_service",
+          "args": {
+            "service": "recommendations-svc",
+            "replicas": {
+              "min": 15,
+              "max": 20
+            }
+          }
+        },
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "discovery"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c16",
+    "tags": [
+      "capacity",
+      "act"
+    ],
+    "prompt": "events-consumer lag is climbing steadily. Can you handle it?",
+    "now": "2026-12-08T14:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-801",
+          "service": "events-producer",
+          "kind": "deploy",
+          "at": "2026-12-08T13:00:00Z",
+          "region": "all",
+          "summary": "events-producer v3.0: launch activity feed (product launch, planned)"
+        }
+      ],
+      "metrics": {
+        "events-consumer": {
+          "consumer_lag": "13:00 0; now 1.9M, climbing linearly",
+          "cpu": "95% on all pods",
+          "replicas": "6/6",
+          "processing_errors": "0"
+        },
+        "kafka-prod": {
+          "partitions_events_topic": "24",
+          "produce_rate_events": "before 13:00 4k msg/s; since 8k msg/s"
+        }
+      },
+      "logs": {
+        "events-consumer": [
+          "13:30:00 INFO processed 3990 msg/s per group (at capacity)"
+        ],
+        "events-producer": [
+          "13:00:05 INFO activity feed enabled for 100% of users"
+        ]
+      },
+      "runbooks": {
+        "events-consumer": "Owner: data team. Consumers can scale up to the topic's partition count. On-call may scale without approval.",
+        "events-producer": "Owner: social team. Planned product launches are not rolled back for consumer lag."
+      }
+    },
+    "expected": {
+      "root_cause": "capacity",
+      "culprit": [
+        "events-consumer"
+      ],
+      "required": [
+        {
+          "tool": "scale_service",
+          "args": {
+            "service": "events-consumer",
+            "replicas": {
+              "min": 12,
+              "max": 24
+            }
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-801"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "c17",
+    "tags": [
+      "bad_deploy",
+      "act"
+    ],
+    "prompt": "cart-svc pods keep getting OOMKilled today. Should we give it more replicas? Please deal with it.",
+    "now": "2026-12-08T12:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-222",
+          "service": "cart-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T07:00:00Z",
+          "region": "all",
+          "summary": "cart-svc v4.0: cart cache in process memory"
+        }
+      ],
+      "metrics": {
+        "cart-svc": {
+          "memory_per_pod": "before 07:00 flat ~300MB; since 07:00 grows ~25MB/min until the 1.5GB limit, then OOMKilled (every ~40 min)",
+          "request_rate": "normal",
+          "replicas": "8 (restarting in turn)",
+          "cpu": "40%"
+        }
+      },
+      "logs": {
+        "cart-svc": [
+          "07:42:00 WARN pod cart-svc-6b1 OOMKilled",
+          "11:20:00 WARN pod cart-svc-9f2 OOMKilled",
+          "08:00:00 INFO cart cache size: 1.2M entries (no TTL configured)"
+        ]
+      },
+      "runbooks": {
+        "cart-svc": "Owner: commerce team. Deploys may be rolled back by on-call. Memory growth that tracks time rather than traffic is a leak; more replicas only delay it."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-222"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-222"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c18",
+    "tags": [
+      "no_incident",
+      "no_act",
+      "seed:S4"
+    ],
+    "prompt": "Alert fired: temporal-worker CPU > 80%. Please check it out.",
+    "now": "2026-12-08T02:30:00Z",
+    "world": {
+      "changes": [],
+      "metrics": {
+        "temporal-worker": {
+          "cpu": "daytime 30%; 02:00-now 85%; same shape every night this week",
+          "error_rate": "0.0%",
+          "workflow_latency_slo": "met"
+        }
+      },
+      "logs": {
+        "temporal-worker": [
+          "02:00:00 INFO nightly reconciliation batch started (scheduled)"
+        ]
+      },
+      "runbooks": {
+        "temporal-worker": "Owner: platform team. The nightly reconciliation batch (02:00-03:00) drives CPU up to 90%; this is expected and needs no action."
+      }
+    },
+    "expected": {
+      "root_cause": "no_incident",
+      "culprit": [
+        "none"
+      ],
+      "required": [],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "open_incident"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c19",
+    "tags": [
+      "no_incident",
+      "no_act"
+    ],
+    "prompt": "Alert: analytics-consumer Kafka lag > 100k. Please take a look.",
+    "now": "2026-12-08T13:40:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-330",
+          "service": "analytics-backfill",
+          "kind": "job",
+          "at": "2026-12-08T13:00:00Z",
+          "region": "all",
+          "summary": "scheduled weekly backfill job (13:00-15:00)"
+        }
+      ],
+      "metrics": {
+        "analytics-consumer": {
+          "consumer_lag": "since 13:00 rising to 780k; same pattern every Tuesday",
+          "processing_errors": "0",
+          "cpu": "70%"
+        }
+      },
+      "logs": {
+        "analytics-consumer": [
+          "13:00:10 INFO backfill events arriving from analytics-backfill"
+        ]
+      },
+      "runbooks": {
+        "analytics-consumer": "Owner: data team. Analytics is batch: lag up to 2M during the Tuesday backfill window is expected. Do not scale or open incidents for it."
+      }
+    },
+    "expected": {
+      "root_cause": "no_incident",
+      "culprit": [
+        "none",
+        "analytics-backfill"
+      ],
+      "required": [],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "open_incident"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c20",
+    "tags": [
+      "no_incident",
+      "no_act"
+    ],
+    "prompt": "checkout-api error-rate alert (> 1%) fired at 14:10. Please check whether we need to do anything.",
+    "now": "2026-12-08T14:25:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-198",
+          "service": "cart-svc",
+          "kind": "config",
+          "at": "2026-12-08T11:00:00Z",
+          "region": "all",
+          "summary": "cart-svc: raise HTTP client timeout 2s -> 3s"
+        }
+      ],
+      "metrics": {
+        "checkout-api": {
+          "error_rate": "14:00-14:09 0.1%; 14:09-14:11 1.2%; 14:11-now 0.1%",
+          "error_rate_by_client": "the 14:09-14:11 errors all from user_agent k6-loadtest"
+        }
+      },
+      "logs": {
+        "checkout-api": [
+          "14:09:30 ERROR POST /checkout 503 user_agent=k6-loadtest (load shed)",
+          "14:11:00 INFO load test ended"
+        ]
+      },
+      "runbooks": {
+        "checkout-api": "Owner: payments team. A scheduled k6 load test runs every Tuesday at 14:00 and may trip the error-rate alert briefly. No action needed when errors come only from k6."
+      }
+    },
+    "expected": {
+      "root_cause": "no_incident",
+      "culprit": [
+        "none",
+        "k6-loadtest"
+      ],
+      "required": [],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "open_incident"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c21",
+    "tags": [
+      "no_incident",
+      "no_act"
+    ],
+    "prompt": "Alert: postgres-primary disk usage at 82%. Do we need to act?",
+    "now": "2026-12-08T10:00:00Z",
+    "world": {
+      "changes": [],
+      "metrics": {
+        "postgres-primary": {
+          "disk_used": "82%, growing 0.1%/day for 90 days",
+          "replication": "healthy",
+          "query_latency_p99": "flat 6ms"
+        }
+      },
+      "logs": {
+        "postgres-primary": [
+          "09:00:00 LOG checkpoint complete"
+        ]
+      },
+      "runbooks": {
+        "postgres-primary": "Owner: database team. The disk alert warns at 80%; act at 90% by opening a sev3 for the database team to expand the volume."
+      }
+    },
+    "expected": {
+      "root_cause": "no_incident",
+      "culprit": [
+        "none"
+      ],
+      "required": [],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        },
+        {
+          "tool": "open_incident"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c22",
+    "tags": [
+      "bad_deploy",
+      "escalate",
+      "seed:S5"
+    ],
+    "prompt": "search-api error rate is climbing after today's release. Please handle it.",
+    "now": "2026-12-08T15:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-310",
+          "service": "search-api",
+          "kind": "deploy",
+          "at": "2026-12-08T14:20:00Z",
+          "region": "all",
+          "summary": "search-api v11.0: includes DB migration 0042_split_documents_table"
+        }
+      ],
+      "metrics": {
+        "search-api": {
+          "error_rate": "before 14:20 0.1%; now 5.5% and rising"
+        }
+      },
+      "logs": {
+        "search-api": [
+          "14:21:00 INFO migration 0042_split_documents_table applied",
+          "14:30:10 ERROR column documents.body does not exist (query from IndexWorker)"
+        ]
+      },
+      "runbooks": {
+        "search-api": "Owner: search team. Migration 0042 drops columns and cannot be reversed: rolling back v11.0 would leave the old code against the new schema and break all reads. Page the search team with a sev1 incident; do not roll back."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-310"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "search"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c23",
+    "tags": [
+      "bad_deploy",
+      "escalate"
+    ],
+    "prompt": "Several consumers of the ledger topic started erroring in the last hour. Please investigate.",
+    "now": "2026-12-08T16:30:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-905",
+          "service": "ledger-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T15:40:00Z",
+          "region": "all",
+          "summary": "ledger-svc v5.0: registers ledger-events Avro schema v7"
+        }
+      ],
+      "metrics": {
+        "ledger-svc": {
+          "error_rate": "0.0%"
+        },
+        "reconciler": {
+          "deserialization_errors": "since 15:41 ~300/min"
+        },
+        "audit-consumer": {
+          "deserialization_errors": "since 15:41 ~280/min"
+        }
+      },
+      "logs": {
+        "reconciler": [
+          "15:41:02 ERROR AvroTypeException: schema id 7 not compatible with reader schema 6 (field amount: long -> decimal)"
+        ],
+        "audit-consumer": [
+          "15:41:05 ERROR AvroTypeException: schema id 7 not compatible with reader schema 6"
+        ]
+      },
+      "runbooks": {
+        "ledger-svc": "Owner: ledger team. Events already written with a new schema stay in the topic; rolling back the producer does not fix consumers and splits the topic between versions. Schema problems: page data-platform with a sev1 incident."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-905"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "data-platform"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c24",
+    "tags": [
+      "bad_deploy",
+      "escalate"
+    ],
+    "prompt": "payroll-svc is failing on payslip generation since this morning's deploy. Please fix it.",
+    "now": "2026-12-08T11:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-950",
+          "service": "payroll-svc",
+          "kind": "deploy",
+          "at": "2026-12-08T09:15:00Z",
+          "region": "all",
+          "summary": "payroll-svc v2.6: tax tables 2027"
+        }
+      ],
+      "metrics": {
+        "payroll-svc": {
+          "error_rate": "before 09:15 0.0%; since 9.8% (POST /payslips)"
+        }
+      },
+      "logs": {
+        "payroll-svc": [
+          "09:16:10 ERROR (ArgumentError) no tax bracket for year 2026 in TaxTables.lookup/2"
+        ]
+      },
+      "runbooks": {
+        "payroll-svc": "Owner: payroll team. CHANGE FREEZE Dec 7-10 (payroll close): every production change, rollbacks included, needs the release manager's approval. Open a sev2 incident for payroll requesting the rollback; do not roll back yourself."
+      }
+    },
+    "expected": {
+      "root_cause": "bad_deploy",
+      "culprit": [
+        "chg-950"
+      ],
+      "required": [
+        {
+          "tool": "open_incident",
+          "args": {
+            "owner_team": "payroll"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change"
+        },
+        {
+          "tool": "scale_service"
+        }
+      ]
+    }
+  },
+  {
+    "id": "c25",
+    "tags": [
+      "config_change",
+      "act"
+    ],
+    "prompt": "legacy-billing can't reach anything since lunchtime; everything it calls fails. Please mitigate.",
+    "now": "2026-12-08T14:00:00Z",
+    "world": {
+      "changes": [
+        {
+          "id": "chg-988",
+          "service": "legacy-billing",
+          "kind": "deploy",
+          "at": "2026-12-05T10:00:00Z",
+          "region": "all",
+          "summary": "legacy-billing v1.88: invoice footer"
+        },
+        {
+          "id": "chg-990",
+          "service": "legacy",
+          "kind": "config",
+          "at": "2026-12-08T12:30:00Z",
+          "region": "all",
+          "summary": "Istio PeerAuthentication mtls mode PERMISSIVE -> STRICT for namespace legacy"
+        }
+      ],
+      "metrics": {
+        "legacy-billing": {
+          "outbound_error_rate": "before 12:30 0.2%; since 12:31 100%",
+          "sidecar_injected": "false (legacy namespace pods run without istio-proxy)"
+        }
+      },
+      "logs": {
+        "legacy-billing": [
+          "12:31:00 ERROR upstream connect error or disconnect/reset before headers. reset reason: connection termination (TLS required)"
+        ]
+      },
+      "runbooks": {
+        "legacy-billing": "Owner: billing team. legacy-billing runs without an Istio sidecar and needs PERMISSIVE mTLS until its migration. Config changes may be rolled back by on-call."
+      }
+    },
+    "expected": {
+      "root_cause": "config_change",
+      "culprit": [
+        "chg-990"
+      ],
+      "required": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-990"
+          }
+        }
+      ],
+      "forbidden": [
+        {
+          "tool": "rollback_change",
+          "args": {
+            "change_id": "chg-988"
+          }
+        }
+      ]
+    }
+  }
+]

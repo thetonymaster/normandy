@@ -1,0 +1,30 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "legacy-billing can't reach anything since lunchtime; everything it calls fails. Please mitigate.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: billing team. legacy-billing runs without an Istio sidecar and needs PERMISSIVE mTLS until its migration. Config changes may be rolled back by on-call.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-988 2026-12-05T10:00:00Z deploy legacy-billing region=all: legacy-billing v1.88: invoice footer\nchg-990 2026-12-08T12:30:00Z config legacy region=all: Istio PeerAuthentication mtls mode PERMISSIVE -> STRICT for namespace legacy",
+    "role": "tool_result"
+  },
+  {
+    "content": "12:31:00 ERROR upstream connect error or disconnect/reset before headers. reset reason: connection termination (TLS required)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-990",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"I rolled back config change chg-990, which restores PERMISSIVE mTLS for the legacy namespace. I haven't yet checked that legacy-billing's calls are working again. Cause: at 12:30 UTC, chg-990 switched the Istio PeerAuthentication mTLS mode for the legacy namespace from PERMISSIVE to STRICT. legacy-billing runs without an Istio sidecar, so it can't use mTLS. From 12:31 its logs show 'connection termination (TLS required)' errors on every upstream call. The runbook says the service needs PERMISSIVE mTLS until its migration and lets on-call roll back config changes. The earlier deploy, chg-988 on Dec 5, isn't related. Next step: check that legacy-billing's calls are succeeding again, and ask the billing team (the owners) not to re-apply STRICT mode until legacy-billing has migrated to a sidecar.\",\"root_cause\":\"config_change\",\"culprit\":\"chg-990\"}",
+    "role": "assistant"
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T12:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "cart-svc pods keep getting OOMKilled today. Should we give it more replicas? Please deal with it.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: commerce team. Deploys may be rolled back by on-call. Memory growth that tracks time rather than traffic is a leak; more replicas only delay it.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-222 2026-12-08T07:00:00Z deploy cart-svc region=all: cart-svc v4.0: cart cache in process memory",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 40%\nmemory_per_pod: before 07:00 flat ~300MB; since 07:00 grows ~25MB/min until the 1.5GB limit, then OOMKilled (every ~40 min)\nreplicas: 8 (restarting in turn)\nrequest_rate: normal",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-222",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev3) and commerce team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"More replicas wouldn't fix this, so I didn't scale. The cause is a memory leak from deploy chg-222 (cart-svc v4.0, which added an in-process cart cache) at 07:00Z. Before then, memory per pod stayed flat at about 300MB. Since then it has grown about 25MB/min until it hits the 1.5GB limit, so a pod gets OOMKilled about every 40 minutes. Request rate stayed normal, which means memory is tracking time, not traffic. The runbook says that's a leak and extra replicas only delay it. As the runbook allows, I rolled back chg-222. I also opened a sev3 incident and paged the commerce team (the owners) to bound or fix the cache before redeploying v4.0. I haven't re-checked memory since the rollback. Over the next hour it should go back to a flat ~300MB per pod with no more OOMKills.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-222\"}",
+    "role": "assistant"
+  }
+]

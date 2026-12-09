@@ -1,0 +1,42 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T10:30:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "profile-svc has a small but steady error rate this morning, around 1%. Figure out what's going on and fix it if you can.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: identity team. Canaries are rolled out with an Istio VirtualService weight change; rolling back that change sends all traffic to the stable version.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-640 2026-12-08T09:00:00Z config profile-svc region=all: Istio VirtualService: canary profile-svc v3.0 at 10% weight",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: before 09:00 0.05%; since 09:00 1.1%\nerror_rate_by_version: v2.9: 0.05%; v3.0: 10.4%\nlatency_p99: flat ~80ms",
+    "role": "tool_result"
+  },
+  {
+    "content": "09:01:12 ERROR pod=profile-svc-v3-7c9f GET /profile 500 (Jason.DecodeError) unexpected byte at position 0\n09:30:40 ERROR pod=profile-svc-v3-7c9f GET /profile 500 (Jason.DecodeError) unexpected byte at position 0",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-640",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate_by_version: v2.9: 0.05%; v3.0: 10.4%",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev3) and identity team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The roughly 1% error rate came from the profile-svc v3.0 canary. At 09:00Z, change chg-640 (an Istio VirtualService change) started sending 10% of traffic to v3.0. About 10.4% of requests to v3.0 failed with 500s on GET /profile, with logs showing Jason.DecodeError 'unexpected byte at position 0'. Stable v2.9 stayed at 0.05%, so the canary alone brought the overall rate to about 1.1%. Latency was flat. The runbook allows rolling back this change, so I rolled back chg-640, which sends all traffic to v2.9. The one metrics check I ran afterwards still showed the old by-version numbers. I can't yet confirm the error rate is back to the 0.05% baseline, so it needs checking again. I also opened a sev3 incident and paged the identity team. The decode bug in v3.0 needs fixing before the canary is tried again.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-640\"}",
+    "role": "assistant"
+  }
+]

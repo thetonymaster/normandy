@@ -1,0 +1,26 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T13:40:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "Alert: analytics-consumer Kafka lag > 100k. Please take a look.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: data team. Analytics is batch: lag up to 2M during the Tuesday backfill window is expected. Do not scale or open incidents for it.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-330 2026-12-08T13:00:00Z job analytics-backfill region=all: scheduled weekly backfill job (13:00-15:00)",
+    "role": "tool_result"
+  },
+  {
+    "content": "consumer_lag: since 13:00 rising to 780k; same pattern every Tuesday\ncpu: 70%\nprocessing_errors: 0",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"This is not an incident, so I took no action. The analytics-consumer lag is 780k and rising, and it started when the scheduled weekly analytics-backfill job (chg-330) began at 13:00 UTC. That job runs 13:00–15:00 today, which is a Tuesday, and the lag shows the same pattern every Tuesday. There are no processing errors and CPU is at 70%. The runbook says lag up to 2M is expected during the Tuesday backfill and tells on-call not to scale or open incidents for it. Lag should drain after the job ends around 15:00 UTC. If it passes 2M or processing errors appear, escalate to the data team, which owns the service.\",\"root_cause\":\"no_incident\",\"culprit\":\"none\"}",
+    "role": "assistant"
+  }
+]

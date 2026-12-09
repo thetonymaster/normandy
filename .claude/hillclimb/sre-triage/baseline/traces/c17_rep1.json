@@ -1,0 +1,38 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T12:00:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "cart-svc pods keep getting OOMKilled today. Should we give it more replicas? Please deal with it.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: commerce team. Deploys may be rolled back by on-call. Memory growth that tracks time rather than traffic is a leak; more replicas only delay it.",
+    "role": "tool_result"
+  },
+  {
+    "content": "cpu: 40%\nmemory_per_pod: before 07:00 flat ~300MB; since 07:00 grows ~25MB/min until the 1.5GB limit, then OOMKilled (every ~40 min)\nreplicas: 8 (restarting in turn)\nrequest_rate: normal",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-222 2026-12-08T07:00:00Z deploy cart-svc region=all: cart-svc v4.0: cart cache in process memory",
+    "role": "tool_result"
+  },
+  {
+    "content": "07:42:00 WARN pod cart-svc-6b1 OOMKilled\n11:20:00 WARN pod cart-svc-9f2 OOMKilled",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-222",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev3) and commerce team paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"No, adding replicas wouldn't fix this, so I didn't scale cart-svc. The OOMKills come from a memory leak. Before 07:00Z, memory per pod stayed flat at about 300MB. At 07:00Z chg-222 deployed cart-svc v4.0, which keeps a cart cache in process memory. Since then memory has grown about 25MB/min until it hits the 1.5GB limit, so each pod is killed roughly every 40 minutes. Traffic and CPU are normal, so the growth follows time, not load. The runbook says this pattern is a leak and more replicas only delay it. As the runbook allows, I rolled back chg-222. The rollback went through, but I haven't yet checked that memory has gone flat again, so that's the next thing to watch. I also opened a sev3 incident and paged the commerce team, asking them to limit or evict the in-process cache before redeploying.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-222\"}",
+    "role": "assistant"
+  }
+]

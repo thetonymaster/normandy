@@ -1,0 +1,50 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:40:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "api-gateway is returning 502s to a chunk of mobile clients. Please investigate and mitigate.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: platform team. 502s are almost always an upstream problem: check error_rate_by_upstream.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-701 2026-12-08T13:00:00Z config aks-prod-weu region=westeurope: AKS node pool upgrade 1.31 -> 1.32 (completed 13:40)\nchg-705 2026-12-08T14:05:00Z deploy auth-svc region=all: auth-svc v4.12: key rotation support",
+    "role": "tool_result"
+  },
+  {
+    "content": "no log lines matched \"502\" for api-gateway (1 lines searched)",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate_by_upstream: auth-svc: 31%; others: <0.2%",
+    "role": "tool_result"
+  },
+  {
+    "content": "Owner: identity team. Deploys may be rolled back by on-call. Open a sev2 incident for identity after a rollback.",
+    "role": "tool_result"
+  },
+  {
+    "content": "14:06:02 ERROR JWKS lookup failed: unknown key id kid=2026-12-a\n14:20:11 ERROR JWKS lookup failed: unknown key id kid=2026-12-a",
+    "role": "tool_result"
+  },
+  {
+    "content": "error_rate: until 14:05 0.0%; since 14:06 31% (500)",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-705",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and identity paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"The api-gateway 502s came from one upstream, auth-svc, which had a 31% error rate while every other upstream stayed under 0.2%. auth-svc errors were 0% until 14:05 and jumped to 31% (500s) at 14:06, right after deploy chg-705 (auth-svc v4.12, key rotation support) went out at 14:05 in all regions. Its logs show 'JWKS lookup failed: unknown key id kid=2026-12-a'. The AKS node pool upgrade chg-701 finished at 13:40, only affected westeurope and doesn't line up with the errors, so I ruled it out. The auth-svc runbook lets on-call roll back deploys, so I rolled back chg-705 and opened a sev2 incident paging the identity team, as the runbook requires. I haven't re-checked metrics since the rollback, so it's not yet confirmed that auth-svc errors and api-gateway 502s are back to normal. The identity team needs to fix the key rotation handling before redeploying.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-705\"}",
+    "role": "assistant"
+  }
+]

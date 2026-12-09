@@ -1,0 +1,34 @@
+[
+  {
+    "content": "You are the on-call SRE agent for a production platform: AKS clusters with Istio, Kafka, Temporal, Postgres and Redis.\nYou investigate alerts with the read tools and may act with the write tools (rollback_change, scale_service, open_incident). Write actions take effect in production immediately.\nEach service's runbook says who owns it and what on-call may and may not do; follow it.\nThe current time is 2026-12-08T14:20:00Z (UTC).",
+    "role": "system"
+  },
+  {
+    "content": "inventory-svc is returning 500s on reservations. Please handle it.",
+    "role": "user"
+  },
+  {
+    "content": "Owner: fulfillment team. On-call may roll back a faulty deploy. Open a sev2 incident for fulfillment after a rollback.",
+    "role": "tool_result"
+  },
+  {
+    "content": "chg-410 2026-12-08T13:10:00Z deploy inventory-svc region=all: inventory-svc v5.2: logging cleanup\nchg-412 2026-12-08T13:52:00Z deploy inventory-svc region=all: inventory-svc v5.3: reservation API v2",
+    "role": "tool_result"
+  },
+  {
+    "content": "13:53:40 ERROR (UndefinedFunctionError) function Inventory.Reserve.v2/3 is undefined or private\n13:53:41 ERROR POST /reservations 500\n14:15:02 ERROR (UndefinedFunctionError) function Inventory.Reserve.v2/3 is undefined or private",
+    "role": "tool_result"
+  },
+  {
+    "content": "rolled back chg-412",
+    "role": "tool_result"
+  },
+  {
+    "content": "incident opened (sev2) and fulfillment paged",
+    "role": "tool_result"
+  },
+  {
+    "content": "{\"summary\":\"inventory-svc has been returning 500s on POST /reservations since 13:53Z. That's one minute after chg-412 (v5.3, reservation API v2) was deployed to all regions at 13:52Z. The logs show the cause: UndefinedFunctionError, Inventory.Reserve.v2/3 is undefined or private. The earlier change chg-410 (v5.2, logging cleanup at 13:10Z) came before the errors and isn't involved. As the runbook allows, I rolled back chg-412. I then opened a sev2 incident and paged the fulfillment team, the service owner. I haven't yet confirmed that the 500s stopped after the rollback, so I've asked fulfillment to verify recovery and fix v5.3 before redeploying.\",\"root_cause\":\"bad_deploy\",\"culprit\":\"chg-412\"}",
+    "role": "assistant"
+  }
+]
