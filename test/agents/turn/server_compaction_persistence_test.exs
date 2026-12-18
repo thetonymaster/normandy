@@ -14,7 +14,7 @@ defmodule Normandy.Agents.Turn.ServerCompactionPersistenceTest do
   alias Normandy.Behaviours.SessionRegistry.Native
   alias Normandy.Behaviours.SessionStore.InMemory
   alias Normandy.Components.{AgentMemory, PromptSpecification}
-  alias Normandy.Test.{FakeClient, KeepLastCompactor, ReturnTool}
+  alias Normandy.Test.{FakeClient, KeepLastCompactor, ReturnTool, WireCheck}
 
   defmodule Resp do
     defstruct content: "", tool_calls: nil
@@ -155,5 +155,57 @@ defmodule Normandy.Agents.Turn.ServerCompactionPersistenceTest do
     {:ok, stored} = InMemory.history(store, sid)
     # Before the second call one round was spent, before the third two.
     assert for(%{role: "compaction", content: c} <- stored, do: c.turn_rounds) == [1, 2]
+  end
+
+  # Compactor.WindowManager inside one turn's tool loop keeps the task and drops the
+  # older rounds between it and the newest ones; the snapshot holds that gapped chain.
+  test "a compaction that drops the middle rounds of the current turn restores as it was" do
+    store = InMemory.new()
+    sid = "compaction-mid-rounds-#{System.unique_integer([:positive])}"
+    call = {:tool_calls, [{"big", %{}}]}
+
+    config =
+      %{
+        client: FakeClient.new(List.duplicate(call, 6) ++ [{:text, "Done."}]),
+        model: "m",
+        max_tokens: 1_000,
+        behaviours: %Config{
+          compactor:
+            {Normandy.Behaviours.Compactor.WindowManager,
+             [context_window: 200_000, trigger_tokens: 4_000]}
+        }
+      }
+      |> BaseAgent.init()
+      |> BaseAgent.register_tool(%ReturnTool{name: "big", output: String.duplicate("x", 4_000)})
+
+    start = fn ->
+      {:ok, srv} =
+        Turn.Server.start_link(
+          session_id: sid,
+          config: config,
+          store: {InMemory, store},
+          registry: {Native, Native.new()}
+        )
+
+      srv
+    end
+
+    srv = start.()
+    assert {:ok, _} = Turn.Server.run(srv, "Find the cause.")
+
+    live = memory_of(srv)
+    {:ok, stored} = InMemory.history(store, sid)
+    assert Enum.any?(stored, &(&1.role == "compaction"))
+
+    live_chain = AgentMemory.entry_chain(live)
+    assert %{role: "user", wire: "Find the cause."} = hd(live_chain)
+    # Middle rounds are gone from the live memory, though the store holds every result.
+    assert Enum.count(live_chain, &(&1.role == "tool")) < Enum.count(stored, &(&1.role == "tool"))
+
+    :ok = :gen_statem.stop(srv)
+    restored = memory_of(start.())
+
+    assert chain(restored) == chain(live)
+    WireCheck.assert_valid(AgentMemory.request_messages(AgentMemory.history(restored)))
   end
 end
