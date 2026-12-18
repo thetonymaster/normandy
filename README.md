@@ -23,7 +23,7 @@
 - **📦 Batch processing** — concurrent processing of many inputs with progress tracking.
 - **📏 Context management** — token counting, automatic truncation, and LLM-based summarization.
 - **🔌 Protocol support** — interoperate via Model Context Protocol (MCP) and Agent-to-Agent (A2A).
-- **📊 Observability** — Telemetry events, structured lifecycle logging, and OpenTelemetry-compatible spans.
+- **📊 Observability** — Telemetry events, structured lifecycle logging, and OpenTelemetry spans with GenAI attributes: add the OpenTelemetry packages and call `Normandy.Telemetry.OpenTelemetry.attach/0`.
 - **🎯 Type safety** — comprehensive type system with Dialyzer support, backed by 900+ tests including property-based testing.
 
 ## Installation

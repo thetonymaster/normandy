@@ -177,7 +177,8 @@ jobs:
         run: mix hex.outdated
         continue-on-error: true
 
-      # Tier-0 users install none of the optional deps (ecto_sql, postgrex, horde, redix);
+      # Tier-0 users install none of the optional deps (ecto_sql, postgrex, horde, redix,
+      # opentelemetry_api);
       # lib/ must compile without them. MIX_ENV=dev: test/support needs them.
       - name: Compile without optional dependencies
         env:

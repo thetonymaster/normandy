@@ -240,6 +240,7 @@ defmodule Normandy.MixProject do
           ],
           Telemetry: [
             Normandy.Telemetry,
+            Normandy.Telemetry.OpenTelemetry,
             Normandy.Telemetry.Span,
             Normandy.Telemetry.Request,
             Normandy.Telemetry.Usage
@@ -293,8 +294,10 @@ defmodule Normandy.MixProject do
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
       # `mix bench` (bench/README.md): hand-run, never in CI or the package.
       {:benchee, "~> 1.5", only: :dev},
+      # Normandy.Telemetry.OpenTelemetry, the bridge to OTel spans, needs the API only; the
+      # host brings the SDK and an exporter.
+      {:opentelemetry_api, "~> 1.4", optional: true},
       {:opentelemetry, "~> 1.5", only: :test},
-      {:opentelemetry_api, "~> 1.4", only: :test},
       # OTLP export for `NORMANDY_E2E_OTLP=1 mix e2e` (e2e/otel_bridge.exs).
       {:opentelemetry_exporter, "~> 1.8", only: :test}
     ] ++ e2e_deps()
