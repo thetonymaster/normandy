@@ -74,14 +74,22 @@ defmodule Normandy.Telemetry.OpenTelemetry.Attributes do
   def error_type(:stop, _meta), do: nil
 
   # Attributes of a span event: every scalar (or list of names) of the telemetry event.
-  # Any other term is left out, since what it holds is not known here.
+  # Any other term is left out, since what it holds is not known here. `error` and `reason`
+  # are reduced to their type: a custom compactor may return its error as a message.
   @spec point(map(), map()) :: attributes()
   def point(measurements, meta) do
     meta
     |> Map.merge(measurements)
-    |> Map.new(fn {key, value} -> {"normandy." <> Atom.to_string(key), scalar(value)} end)
+    |> Map.new(fn {key, value} ->
+      {"normandy." <> Atom.to_string(key), point_value(key, value)}
+    end)
     |> compact()
   end
+
+  defp point_value(key, value) when key in [:error, :reason] and not is_nil(value),
+    do: reason_type(value)
+
+  defp point_value(_key, value), do: scalar(value)
 
   defp operation([:normandy, :agent, :run], _meta), do: "invoke_agent"
   defp operation([:normandy, :agent, :llm_call], _meta), do: "chat"

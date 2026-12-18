@@ -56,9 +56,27 @@ defmodule NormandyTest.Telemetry.OpenTelemetryAttributesTest do
   end
 
   test "point/2 keeps scalars and name lists, and leaves other terms out" do
-    meta = %{guards: [My.Guard], violations: [%{path: []}], reason: {:a, 1}, agent_name: nil}
+    meta = %{guards: [My.Guard], violations: [%{path: []}], agent_name: nil}
 
     assert Attributes.point(%{count: 1}, meta) ==
              %{"normandy.count" => 1, "normandy.guards" => ["My.Guard"]}
+  end
+
+  test "point/2 reduces error and reason to a type, never a message" do
+    types =
+      for value <- [
+            "summary failed: secret",
+            ["secret"],
+            {:summary_failed, "secret"},
+            %LLMError{type: :timeout, message: "secret"},
+            :policy,
+            nil
+          ] do
+        point = Attributes.point(%{}, %{error: value, reason: value})
+        assert point["normandy.error"] == point["normandy.reason"]
+        point["normandy.error"]
+      end
+
+    assert types == ["_OTHER", "_OTHER", "summary_failed", "timeout", "policy", nil]
   end
 end
