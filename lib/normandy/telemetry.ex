@@ -417,9 +417,9 @@ defmodule Normandy.Telemetry do
       spans in the process dictionary of the process that fired `:start`, cannot close
       that span from the coordinator, so the killed run's span is never exported. This
       is believed from that library's design; it is **not verified** (it is not a
-      dependency here). Normandy's own test bridge, which works the same way, drops the
-      event. A handler that wants the kill on the trace can record it from this event
-      under the current (caller's) span.
+      dependency here). `Normandy.Telemetry.OpenTelemetry`, which works the same way,
+      records the kill as a `normandy.agent.run.killed` event on the current (caller's)
+      span.
     * The llm_call and tool spans that were open inside the killed run stay open;
       nothing emits their `:stop` or `:exception`.
     * Not emitted for agent pids, for tasks that finished their run before the kill, or
@@ -429,16 +429,16 @@ defmodule Normandy.Telemetry do
 
   ## OpenTelemetry GenAI mapping
 
-  Normandy depends on no OTel library (the packages are test-only). A bridge in your
-  application turns these events into spans. The table says which Normandy key feeds
-  which GenAI semantic-convention attribute. Checked against semantic-conventions-genai
+  `Normandy.Telemetry.OpenTelemetry.attach/0` turns these events into spans; it needs the
+  optional `:opentelemetry_api` dependency. The table says which Normandy key feeds which
+  GenAI semantic-convention attribute, in that bridge or one of your own. Checked against semantic-conventions-genai
   `main` on 2026-10-03 (memory operations on 2026-10-06). All GenAI attributes are **Development** stability, so names and
   allowed values can still change.
 
   | Semconv attribute | Source |
   |---|---|
   | `gen_ai.operation.name` | derived from the event: `invoke_agent` for run, `chat` for llm_call and request, `execute_tool` for tool execute, `invoke_workflow` for workflow run; for memory command, from `command`: `search_memory` for `"view"`, `upsert_memory` for `"create"` (it writes the file whether or not it exists), `update_memory` for `"str_replace"`, `"insert"` and `"rename"`, `delete_memory` for `"delete"` |
-  | `gen_ai.provider.name` | `provider`, mapped by the bridge: `:anthropic` is `"anthropic"`; `:openai_compatible` is `"openai"` only for OpenAI itself, otherwise a custom value (the spec allows one when no well-known value applies) |
+  | `gen_ai.provider.name` | `provider`, mapped by the bridge: `:anthropic` is `"anthropic"`; `:openai_compatible` may be any compatible server, so `Normandy.Telemetry.OpenTelemetry` exports it as the custom value `"openai_compatible"` (the spec allows one when no well-known value applies; a bridge that knows it talks to OpenAI itself should use `"openai"`) |
   | `gen_ai.workflow.name` | workflow run `workflow_name` (the module, as a string) |
   | `gen_ai.request.stream` | llm_call start `stream` |
   | `gen_ai.request.reasoning.level` | llm_call start `effort` (the exact string sent to the provider) |
@@ -466,96 +466,6 @@ defmodule Normandy.Telemetry do
   Gaps: Normandy has no `gen_ai.agent.id`, no `gen_ai.request.top_p` and the like, and
   never records message content (the opt-in content attributes are not supported).
   `approval_wait` has no standard attribute; export it as a custom attribute.
-
-  ## Example bridge
-
-  An illustrative sketch using `opentelemetry_telemetry`. It is not a dependency here, so
-  this code is not compiled or run. It opens a span on `:start` and ends it on `:stop` or
-  `:exception`:
-
-      defmodule MyApp.NormandyOtel do
-        require OpenTelemetry.Tracer, as: Tracer
-
-        @spans [
-          [:normandy, :agent, :run],
-          [:normandy, :agent, :llm_call],
-          [:normandy, :tool, :execute]
-        ]
-
-        def attach do
-          events = for span <- @spans, suffix <- [:start, :stop, :exception], do: span ++ [suffix]
-          :telemetry.attach_many("my-app-normandy-otel", events, &__MODULE__.handle/4, nil)
-        end
-
-        def handle([:normandy | rest] = event, _measurements, meta, _config) do
-          {span, [phase]} = Enum.split(rest, -1)
-
-          case phase do
-            :start ->
-              OpentelemetryTelemetry.start_telemetry_span(
-                :my_app,
-                span_name(span, meta),
-                meta,
-                %{kind: kind(span), attributes: attributes(span, meta)}
-              )
-
-            :stop ->
-              OpentelemetryTelemetry.set_current_telemetry_span(:my_app, meta)
-              Tracer.set_attributes(stop_attributes(meta))
-              OpentelemetryTelemetry.end_telemetry_span(:my_app, meta)
-
-            :exception ->
-              OpentelemetryTelemetry.set_current_telemetry_span(:my_app, meta)
-              Tracer.set_status(:error, inspect(meta[:reason]))
-              OpentelemetryTelemetry.end_telemetry_span(:my_app, meta)
-          end
-
-          event
-        end
-
-        defp kind([:agent, :llm_call]), do: :client
-        defp kind(_span), do: :internal
-
-        defp span_name([:agent, :run], %{agent_name: name}) when is_binary(name),
-          do: "invoke_agent " <> name
-
-        defp span_name([:agent, :run], _meta), do: "invoke_agent"
-        defp span_name([:agent, :llm_call], meta), do: "chat " <> to_string(meta[:model])
-        defp span_name([:tool, :execute], meta), do: "execute_tool " <> to_string(meta[:tool_name])
-
-        # gen_ai.operation.name and gen_ai.provider.name are required by the conventions.
-        defp attributes(span, meta) do
-          %{
-            "gen_ai.operation.name" => operation(span),
-            "gen_ai.provider.name" => provider(meta[:provider]),
-            "gen_ai.request.model" => meta[:model],
-            "gen_ai.agent.name" => meta[:agent_name],
-            "gen_ai.conversation.id" => meta[:conversation_id]
-          }
-          |> reject_nil()
-        end
-
-        defp stop_attributes(meta) do
-          %{
-            "gen_ai.usage.input_tokens" => meta[:input_tokens],
-            "gen_ai.usage.output_tokens" => meta[:output_tokens]
-          }
-          |> reject_nil()
-        end
-
-        defp operation([:agent, :run]), do: "invoke_agent"
-        defp operation([:agent, :llm_call]), do: "chat"
-        defp operation([:tool, :execute]), do: "execute_tool"
-
-        defp provider(:anthropic), do: "anthropic"
-        defp provider(nil), do: nil
-        defp provider(other), do: to_string(other)
-
-        defp reject_nil(map), do: map |> Enum.reject(fn {_k, v} -> is_nil(v) end) |> Map.new()
-      end
-
-  A real bridge must also handle a run `:exception` that has no matching `:start` (see
-  "Killed runs"); `end_telemetry_span` will find no open span and report an error.
 
   ## Known limits
 
