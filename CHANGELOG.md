@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - - -
+## [v2.6.0](https://github.com/thetonymaster/normandy/compare/56cea097760b618bc12ae0c10019f512a8770c9f..v2.6.0) - 2026-12-18
+#### Features
+- ship an OpenTelemetry bridge for Normandy's telemetry events (#79) - ([56cea09](https://github.com/thetonymaster/normandy/commit/56cea097760b618bc12ae0c10019f512a8770c9f)) - Antonio Cabrera
+#### Bug Fixes
+- the system prompt's Role section is sent as prose (#73) - ([6ff5a13](https://github.com/thetonymaster/normandy/commit/6ff5a13fb9342eefe7624a1629734c130cda003d)) - Antonio Cabrera
+- oldest_first compaction drops older tool rounds of a long single turn (#78) - ([50f5b59](https://github.com/thetonymaster/normandy/commit/50f5b592f90cad31ade32087cb834efdf7fb5be9)) - Antonio Cabrera
+
+- - -
+
 ## [v2.5.4](https://github.com/thetonymaster/normandy/compare/a0fec644457f8437f592654d747730c605db8ddc..v2.5.4) - 2026-12-09
 #### Bug Fixes
 - compaction leaves room so a long tool loop compacts once per cycle (#74) - ([a2f2b03](https://github.com/thetonymaster/normandy/commit/a2f2b03cc3f30e62df49fb9da97b5625c2c6296a)) - Antonio Cabrera

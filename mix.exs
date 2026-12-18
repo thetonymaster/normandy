@@ -1,7 +1,7 @@
 defmodule Normandy.MixProject do
   use Mix.Project
 
-  @version "2.5.4"
+  @version "2.6.0"
 
   def project do
     [
